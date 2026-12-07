@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>動動腦・字詞尋寶產生器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 芫荽字體 (Iansui) 呈現標準台灣繁體中文教育字形 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" rel="stylesheet">
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Iansui', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        /* A4 紙張精準尺寸與排版設定 (210mm x 297mm) */
+        .a4-sheet {
+            font-family: 'Iansui', sans-serif;
+            width: 210mm;
+            min-height: 297mm;
+            background: #ffffff;
+            padding: 18mm 18mm 15mm 18mm;
+            box-sizing: border-box;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            margin: 0 auto 24px auto;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            color: #16302b; /* 深墨綠色調，還原圖片質感 */
+        }
+
+        /* 預覽區縮放容器，適應不同螢幕寬度 */
+        .preview-wrapper {
+            transform-origin: top center;
+            transition: transform 0.2s ease;
+        }
+
+        /* 字陣儲存格樣式 */
+        .grid-table {
+            border-collapse: collapse;
+            margin: 0 auto;
+            user-select: none;
+        }
+
+        .grid-cell {
+            font-family: 'Iansui', sans-serif;
+            border: 1.5px solid #cbd5e1;
+            text-align: center;
+            vertical-align: middle;
+            font-weight: 500;
+            color: #16302b;
+            position: relative;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        /* 解答高亮樣式 */
+        .grid-cell.answer-highlight {
+            background-color: #fef08a !important;
+            color: #991b1b !important;
+            font-weight: 700;
+        }
+
+        /* 詞語勾選方框樣式（每排 6 個整齊排列，維持標準字重避免模糊） */
+        .word-badge {
+            border: 1.5px solid #94a3b8;
+            border-radius: 8px;
+            padding: 7px 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 20px;
+            font-weight: 400;
+            color: #16302b;
+            background-color: #ffffff;
+            white-space: nowrap;
+        }
+
+        .word-checkbox-icon {
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid #94a3b8;
+            border-radius: 3px;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* 列印專用樣式 */
+        @media print {
+            html, body {
+                height: auto !important;
+                min-height: auto !important;
+                overflow: visible !important;
+                display: block !important;
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body > div {
+                height: auto !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-area {
+                width: 100% !important;
+                height: auto !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+                background: white !important;
+            }
+            .preview-wrapper {
+                transform: none !important;
+                width: 100% !important;
+                height: auto !important;
+                display: block !important;
+            }
+            .a4-sheet {
+                box-shadow: none !important;
+                margin: 0 auto !important;
+                page-break-after: always;
+                break-after: page;
+            }
+            .a4-sheet:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden text-slate-800">
+
+    <!-- 頂部導覽列 -->
+    <header class="no-print bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shrink-0 z-20 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="bg-emerald-800 text-white p-2 rounded-xl shadow-sm">
+                <i data-lucide="grid" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">動動腦・字詞尋寶產生器</h1>
+                <p class="text-xs text-slate-500 hidden sm:block">專為學童語文設計的 A4 學習單工具</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- 顯示解答切換按鈕 -->
+            <button id="toggleAnswerBtn" onclick="toggleAnswers()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition shadow-sm">
+                <i data-lucide="eye" id="answerIcon" class="w-4 h-4 text-amber-600"></i>
+                <span id="answerBtnText">顯示解答</span>
+            </button>
+
+            <!-- 重新洗牌按鈕 -->
+            <button onclick="generateAllWorksheets()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-sm font-medium transition shadow-sm">
+                <i data-lucide="shuffle" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">重新排列</span>
+            </button>
+
+            <!-- 瀏覽器直接列印 / 另存 PDF -->
+            <button onclick="window.print()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold transition shadow-md" title="使用系統列印或另存為 PDF">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>列印 / 另存 PDF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主工作區：左側控制面板 + 右側即時預覽 -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- 左側設定面板 -->
+        <aside class="no-print w-full lg:w-[400px] xl:w-[430px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0 max-h-[45vh] lg:max-h-full overflow-y-auto z-10">
+            <div class="p-5 space-y-6">
+
+                <!-- 1. 標題與副標題設定 -->
+                <section class="space-y-3">
+                    <div class="flex items-center gap-2 text-emerald-800 font-bold text-sm border-b border-slate-100 pb-2">
+                        <i data-lucide="type" class="w-4 h-4"></i>
+                        <h2>學習單標題與資訊</h2>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">主標題</label>
+                            <input type="text" id="mainTitle" value="動動腦・填字遊戲" oninput="updateLiveMetadata()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">單元副標</label>
+                            <input type="text" id="subType" value="字詞尋寶" oninput="updateLiveMetadata()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">玩法說明文字</label>
+                            <textarea id="instructionText" rows="2" oninput="updateLiveMetadata()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600">玩法：下面的字陣裡藏了幾個詞語，找到就把它圈起來。詞語會照順序排成一直線。</textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. 自訂尋寶詞語 -->
+                <section class="space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div class="flex items-center gap-2 text-emerald-800 font-bold text-sm">
+                            <i data-lucide="list-checks" class="w-4 h-4"></i>
+                            <h2>自訂尋寶詞語</h2>
+                        </div>
+                        <span id="wordCountBadge" class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">共 8 個詞</span>
+                    </div>
+
+                    <!-- 快速主題範本 -->
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1.5">快速套用主題詞庫：</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button onclick="applyPreset('daily')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition font-medium">日常生活 (預設)</button>
+                            <button onclick="applyPreset('fruit')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition font-medium">台灣水果</button>
+                            <button onclick="applyPreset('festival')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition font-medium">懷舊古早味</button>
+                            <button onclick="applyPreset('idiom')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition font-medium">吉祥四字詞</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">
+                            輸入詞語（可用換行、逗號或空白分隔）
+                        </label>
+                        <textarea id="wordsInput" rows="4" oninput="handleWordsChange()" placeholder="請輸入要尋找的詞語..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-600">洗手、散步、起床、水果、雨衣、青菜、眼鏡、洗衣機</textarea>
+                        <p class="text-[11px] text-slate-400 mt-1">提示：支援 6～18 個詞語，詞語較多時系統會自動調整字陣與框格大小以符合單頁 A4。</p>
+                    </div>
+
+                    <!-- 干擾字設定 -->
+                    <div class="pt-1">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-semibold text-slate-600">干擾背景字元模式</label>
+                        </div>
+                        <select id="fillerMode" onchange="generateAllWorksheets()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                            <option value="related">題目詞彙字根混合（更具挑戰性，如圖片效果）</option>
+                            <option value="common">常用生活漢字（易於辨識、適合初階）</option>
+                            <option value="symbols">簡單可愛小圖案（星星、愛心、花朵等，適合年齡小的孩子）</option>
+                        </select>
+                    </div>
+                </section>
+
+                <!-- 3. 字陣大小、方向難度與張數 -->
+                <section class="space-y-4">
+                    <div class="flex items-center gap-2 text-emerald-800 font-bold text-sm border-b border-slate-100 pb-2">
+                        <i data-lucide="sliders" class="w-4 h-4"></i>
+                        <h2>字陣大小、難度與張數</h2>
+                    </div>
+
+                    <!-- 字陣大小模式 -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700">字陣大小設定</span>
+                            <div class="flex bg-slate-200 p-0.5 rounded-lg text-xs">
+                                <button id="sizeAutoBtn" onclick="setSizeMode('auto')" class="px-2.5 py-1 rounded-md bg-white text-emerald-800 font-bold shadow-sm transition">自動最佳化</button>
+                                <button id="sizeManualBtn" onclick="setSizeMode('manual')" class="px-2.5 py-1 rounded-md text-slate-600 font-medium transition">手動調整</button>
+                            </div>
+                        </div>
+
+                        <div id="autoSizeInfo" class="text-xs text-slate-600 flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
+                            <span>目前自動計算尺寸：</span>
+                            <span id="computedGridSizeLabel" class="font-bold text-emerald-800">10 列 × 10 行</span>
+                        </div>
+
+                        <div id="manualSizeControls" class="hidden grid grid-cols-2 gap-3 pt-1">
+                            <div>
+                                <label class="block text-xs text-slate-600 mb-1">列數 (橫向寬度): <span id="colsVal" class="font-bold text-emerald-800">10</span></label>
+                                <input type="range" id="gridCols" min="6" max="15" value="10" oninput="updateManualSize()" class="w-full accent-emerald-700">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-600 mb-1">行數 (直向高度): <span id="rowsVal" class="font-bold text-emerald-800">10</span></label>
+                                <input type="range" id="gridRows" min="6" max="15" value="10" oninput="updateManualSize()" class="w-full accent-emerald-700">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 方向難度選擇 -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">詞語排列方向（難度控制）</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="setDifficulty('easy')" id="diff-easy" class="diff-btn p-2 rounded-xl border-2 border-emerald-700 bg-emerald-50 text-emerald-900 text-center transition">
+                                <div class="text-xs font-bold">初階・簡單</div>
+                                <div class="text-[10px] text-emerald-700 mt-0.5">由左至右、由上至下</div>
+                            </button>
+                            <button onclick="setDifficulty('medium')" id="diff-medium" class="diff-btn p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-center transition">
+                                <div class="text-xs font-bold">中階・進階</div>
+                                <div class="text-[10px] text-slate-500 mt-0.5">含斜向 (左上至右下)</div>
+                            </button>
+                            <button onclick="setDifficulty('hard')" id="diff-hard" class="diff-btn p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-center transition">
+                                <div class="text-xs font-bold">高階・挑戰</div>
+                                <div class="text-[10px] text-slate-500 mt-0.5">八方位含反向排列</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 產生張數 -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">產生張數 (每張不同排列)</label>
+                        <div class="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white">
+                            <button onclick="changeSheetCount(-1)" class="px-4 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold">-</button>
+                            <input type="number" id="sheetCount" value="1" min="1" max="20" onchange="generateAllWorksheets()" class="w-full text-center text-sm font-bold text-slate-800 focus:outline-none">
+                            <button onclick="changeSheetCount(1)" class="px-4 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold">+</button>
+                        </div>
+                    </div>
+
+                    <!-- 警告訊息區（若詞語太長或塞不下時提示） -->
+                    <div id="warningBox" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-xs flex items-start gap-2">
+                        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
+                        <span id="warningText"></span>
+                    </div>
+
+                </section>
+            </div>
+        </aside>
+
+        <!-- 右側即時 A4 學習單預覽區 -->
+        <main id="previewContainer" class="print-area flex-1 bg-slate-200/80 overflow-y-auto overflow-x-hidden p-4 sm:p-8 flex flex-col items-center relative">
+            
+            <!-- 浮動縮放控制條 -->
+            <div class="no-print sticky top-0 z-10 mb-4 bg-white/90 backdrop-blur-sm border border-slate-300/80 px-3 py-1.5 rounded-full shadow-sm flex items-center gap-3 text-xs text-slate-600">
+                <span class="font-medium">A4 預覽比例</span>
+                <button onclick="adjustZoom(-0.1)" class="p-1 hover:bg-slate-100 rounded-full" title="縮小"><i data-lucide="zoom-out" class="w-3.5 h-3.5"></i></button>
+                <span id="zoomLabel" class="font-bold text-slate-800 w-10 text-center">100%</span>
+                <button onclick="adjustZoom(0.1)" class="p-1 hover:bg-slate-100 rounded-full" title="放大"><i data-lucide="zoom-in" class="w-3.5 h-3.5"></i></button>
+                <button onclick="fitZoomToScreen()" class="text-emerald-700 font-semibold hover:underline pl-1 border-l border-slate-200">自動符合寬度</button>
+            </div>
+
+            <!-- 學習單渲染容器 -->
+            <div id="sheetsWrapper" class="preview-wrapper w-full flex flex-col items-center">
+                <!-- 由 JavaScript 動態生成 A4 學習單 -->
+            </div>
+
+        </main>
+    </div>
+
+    <!-- 自訂提示訊息 Toast（取代 alert） -->
+    <div id="toastMessage" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium pointer-events-none">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastText">已完成操作</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 應用程式狀態管理
+        // ==========================================
+        const state = {
+            sizeMode: 'auto',      // 'auto' | 'manual'
+            difficulty: 'easy',    // 'easy' | 'medium' | 'hard'
+            showAnswers: false,
+            zoomScale: 1,
+            generatedSheets: []    // 儲存每張學習單的字陣與解答座標資料
+        };
+
+        // 預設詞庫範本
+        const PRESETS = {
+            daily: {
+                category: '日常生活',
+                words: '洗手、散步、起床、水果、雨衣、青菜、眼鏡、洗衣機'
+            },
+            fruit: {
+                category: '美味蔬果',
+                words: '西瓜、香蕉、鳳梨、蘋果、芒果、芭樂、木瓜、葡萄、草莓、蓮霧'
+            },
+            festival: {
+                category: '懷舊古早味',
+                words: '滷肉飯、珍珠奶茶、紅豆餅、牛肉麵、蚵仔煎、小籠包、臭豆腐、刨冰'
+            },
+            idiom: {
+                category: '吉祥成語',
+                words: '身體健康、萬事如意、心想事成、平安喜樂、笑口常開、福壽雙全'
+            }
+        };
+
+        // 常用繁體中文生活漢字池（用於補充干擾字）
+        const COMMON_CHARS = "天地日月山水風雨花草樹木金火土春夏秋冬大小多少上下左右前後裡外男女老少紅黃藍綠黑白好新舊長短高低快慢早晚吃喝玩樂看聽說讀寫走跑跳飛游買賣開關門窗桌椅床燈衣褲鞋帽飯菜湯茶水牛奶果糖鹽油米麵車船飛機路橋公園學校醫院商店家";
+
+        // 簡單可愛小圖案池（線條清晰、適合低齡學童區分漢字與背景）
+        const SIMPLE_SYMBOLS = ['☆', '○', '△', '□', '♡', '✿', '☀', '☁', '♪', '☺', '✦', '❀'];
+
+        // ==========================================
+        // 初始化與事件綁定
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            generateAllWorksheets();
+            fitZoomToScreen();
+            window.addEventListener('resize', fitZoomToScreen);
+        });
+
+        // 顯示自訂 Toast 通知
+        function showToast(msg) {
+            const toast = document.getElementById('toastMessage');
+            const text = document.getElementById('toastText');
+            text.textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // 解析使用者輸入的詞語陣列
+        function parseWords() {
+            const raw = document.getElementById('wordsInput').value;
+            // 支援換行、全形/半形逗號、頓號、空白分隔
+            const list = raw
+                .split(/[\n,，、\s\t]+/)
+                .map(w => w.trim())
+                .filter(w => w.length > 0);
+            
+            // 去除重複詞語並更新計數徽章
+            const uniqueWords = [...new Set(list)];
+            document.getElementById('wordCountBadge').textContent = `共 ${uniqueWords.length} 個詞`;
+            return uniqueWords;
+        }
+
+        function handleWordsChange() {
+            generateAllWorksheets();
+        }
+
+        // 套用預設詞庫
+        function applyPreset(key) {
+            const preset = PRESETS[key];
+            if (!preset) return;
+            document.getElementById('wordsInput').value = preset.words;
+            generateAllWorksheets();
+            showToast(`已套用「${preset.category}」詞庫`);
+        }
+
+        // 切換字陣大小模式（自動 / 手動）
+        function setSizeMode(mode) {
+            state.sizeMode = mode;
+            const autoBtn = document.getElementById('sizeAutoBtn');
+            const manualBtn = document.getElementById('sizeManualBtn');
+            const autoInfo = document.getElementById('autoSizeInfo');
+            const manualControls = document.getElementById('manualSizeControls');
+
+            if (mode === 'auto') {
+                autoBtn.className = 'px-2.5 py-1 rounded-md bg-white text-emerald-800 font-bold shadow-sm transition';
+                manualBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 font-medium transition';
+                autoInfo.classList.remove('hidden');
+                manualControls.classList.add('hidden');
+            } else {
+                manualBtn.className = 'px-2.5 py-1 rounded-md bg-white text-emerald-800 font-bold shadow-sm transition';
+                autoBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 font-medium transition';
+                manualControls.classList.remove('hidden');
+                autoInfo.classList.add('hidden');
+            }
+            generateAllWorksheets();
+        }
+
+        // 手動滑桿更新字陣大小
+        function updateManualSize() {
+            const cols = document.getElementById('gridCols').value;
+            const rows = document.getElementById('gridRows').value;
+            document.getElementById('colsVal').textContent = cols;
+            document.getElementById('rowsVal').textContent = rows;
+            generateAllWorksheets();
+        }
+
+        // 設定方向難度
+        function setDifficulty(level) {
+            state.difficulty = level;
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.className = 'diff-btn p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-center transition';
+            });
+            const activeBtn = document.getElementById(`diff-${level}`);
+            activeBtn.className = 'diff-btn p-2 rounded-xl border-2 border-emerald-700 bg-emerald-50 text-emerald-900 text-center transition';
+            generateAllWorksheets();
+        }
+
+        // 增減張數
+        function changeSheetCount(delta) {
+            const input = document.getElementById('sheetCount');
+            let val = parseInt(input.value) || 1;
+            val = Math.max(1, Math.min(20, val + delta));
+            input.value = val;
+            generateAllWorksheets();
+        }
+
+        // 切換解答顯示
+        function toggleAnswers() {
+            state.showAnswers = !state.showAnswers;
+            const btnText = document.getElementById('answerBtnText');
+            const btn = document.getElementById('toggleAnswerBtn');
+            
+            if (state.showAnswers) {
+                btnText.textContent = '隱藏解答';
+                btn.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-900');
+            } else {
+                btnText.textContent = '顯示解答';
+                btn.classList.remove('bg-amber-50', 'border-amber-300', 'text-amber-900');
+            }
+            renderSheets();
+        }
+
+        // ==========================================
+        // 核心演算法：計算尺寸與生成字陣
+        // ==========================================
+        function getGridDimensions(words) {
+            if (state.sizeMode === 'manual') {
+                const cols = parseInt(document.getElementById('gridCols').value) || 10;
+                const rows = parseInt(document.getElementById('gridRows').value) || 10;
+                return { rows, cols };
+            }
+
+            // 自動計算最佳化尺寸（維持前一次適中比例，僅在字數過多或詞語過長時才擴大）
+            const maxWordLen = words.reduce((max, w) => Math.max(max, w.length), 0);
+            const totalChars = words.reduce((sum, w) => sum + w.length, 0);
+            
+            let size = 10;
+            if (maxWordLen > 10 || totalChars > 46) {
+                size = Math.min(14, Math.max(11, maxWordLen + 1, Math.ceil(Math.sqrt(totalChars * 2.2))));
+            } else if (words.length <= 5 && maxWordLen <= 4 && totalChars <= 14) {
+                size = 8;
+            }
+            
+            document.getElementById('computedGridSizeLabel').textContent = `${size} 列 × ${size} 行`;
+            return { rows: size, cols: size };
+        }
+
+        // 取得當前難度允許的方向向量 [dRow, dCol]
+        function getAllowedDirections() {
+            if (state.difficulty === 'easy') {
+                // 由左至右 [0, 1]，由上至下 [1, 0]（最符合長輩直覺與圖片風格）
+                return [
+                    [0, 1],
+                    [1, 0]
+                ];
+            } else if (state.difficulty === 'medium') {
+                // 加入左上至右下斜向 [1, 1] 與左下至右上 [-1, 1]
+                return [
+                    [0, 1],
+                    [1, 0],
+                    [1, 1],
+                    [-1, 1]
+                ];
+            } else {
+                // 八方位全開（含反向）
+                return [
+                    [0, 1], [1, 0], [1, 1], [-1, 1],
+                    [0, -1], [-1, 0], [-1, -1], [1, -1]
+                ];
+            }
+        }
+
+        // 生成單張字陣資料
+        function createSinglePuzzle(words, rows, cols) {
+            // 初始化空白字陣
+            const grid = Array.from({ length: rows }, () => Array(cols).fill(''));
+            const answerCells = new Set(); // 儲存解答座標 "r,c"
+            const unplacedWords = [];
+
+            // 依詞語長度由長到短排序，提高放置成功率
+            const sortedWords = [...words].sort((a, b) => b.length - a.length);
+            const directions = getAllowedDirections();
+
+            for (const word of sortedWords) {
+                let placed = false;
+                // 產生所有可能的 (起始列, 起始行, 方向) 組合並隨機洗牌
+                const candidates = [];
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        for (const [dr, dc] of directions) {
+                            const endR = r + dr * (word.length - 1);
+                            const endC = c + dc * (word.length - 1);
+                            if (endR >= 0 && endR < rows && endC >= 0 && endC < cols) {
+                                candidates.push({ r, c, dr, dc });
+                            }
+                        }
+                    }
+                }
+
+                // Fisher-Yates 洗牌演算法
+                for (let i = candidates.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+                }
+
+                // 優先尋找有重疊字元（交叉）的位置，讓字陣更緊湊有趣
+                candidates.sort((a, b) => {
+                    const overlapA = countOverlap(grid, word, a.r, a.c, a.dr, a.dc);
+                    const overlapB = countOverlap(grid, word, b.r, b.c, b.dr, b.dc);
+                    return overlapB - overlapA;
+                });
+
+                for (const cand of candidates) {
+                    if (canPlaceWord(grid, word, cand.r, cand.c, cand.dr, cand.dc)) {
+                        for (let i = 0; i < word.length; i++) {
+                            const nr = cand.r + cand.dr * i;
+                            const nc = cand.c + cand.dc * i;
+                            grid[nr][nc] = word[i];
+                            answerCells.add(`${nr},${nc}`);
+                        }
+                        placed = true;
+                        break;
+                    }
+                }
+
+                if (!placed) {
+                    unplacedWords.push(word);
+                }
+            }
+
+            // 建立干擾字元池
+            const fillerMode = document.getElementById('fillerMode').value;
+            let fillerPool = COMMON_CHARS.split('');
+            if (fillerMode === 'symbols') {
+                fillerPool = SIMPLE_SYMBOLS;
+            } else if (fillerMode === 'related' && words.length > 0) {
+                // 將題目中的所有單字拆解加入干擾池，營造類似「洗、手、機、衣、水、飯、眼、牙」的混淆樂趣
+                const wordChars = words.join('').split('');
+                fillerPool = [...wordChars, ...wordChars, ...COMMON_CHARS.slice(0, 45).split('')];
+            }
+
+            // 填滿空格
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (grid[r][c] === '') {
+                        const randChar = fillerPool[Math.floor(Math.random() * fillerPool.length)] || '☆';
+                        grid[r][c] = randChar;
+                    }
+                }
+            }
+
+            return {
+                grid,
+                rows,
+                cols,
+                words, // 保持使用者輸入的原始順序顯示於上方詞庫欄
+                answerCells,
+                unplacedWords
+            };
+        }
+
+        function canPlaceWord(grid, word, r, c, dr, dc) {
+            for (let i = 0; i < word.length; i++) {
+                const nr = r + dr * i;
+                const nc = c + dc * i;
+                const existing = grid[nr][nc];
+                if (existing !== '' && existing !== word[i]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function countOverlap(grid, word, r, c, dr, dc) {
+            let overlap = 0;
+            for (let i = 0; i < word.length; i++) {
+                const nr = r + dr * i;
+                const nc = c + dc * i;
+                if (grid[nr][nc] === word[i]) overlap++;
+            }
+            return overlap;
+        }
+
+        // 生成所有張數的學習單
+        function generateAllWorksheets() {
+            const words = parseWords();
+            const { rows, cols } = getGridDimensions(words);
+            const count = Math.max(1, Math.min(20, parseInt(document.getElementById('sheetCount').value) || 1));
+
+            state.generatedSheets = [];
+            let allUnplaced = new Set();
+
+            for (let i = 0; i < count; i++) {
+                const puzzle = createSinglePuzzle(words, rows, cols);
+                state.generatedSheets.push(puzzle);
+                puzzle.unplacedWords.forEach(w => allUnplaced.add(w));
+            }
+
+            // 顯示或隱藏警告提示
+            const warningBox = document.getElementById('warningBox');
+            const warningText = document.getElementById('warningText');
+            if (allUnplaced.size > 0) {
+                warningBox.classList.remove('hidden');
+                warningText.textContent = `部分詞語因長度過長或空間不足無法放入字陣：「${[...allUnplaced].join('、')}」。建議調大字陣尺寸或縮短詞語。`;
+            } else {
+                warningBox.classList.add('hidden');
+            }
+
+            renderSheets();
+        }
+
+        // 當只修改標題、副標題、起始編號等文字時，不重新打亂字陣，僅即時更新文字
+        function updateLiveMetadata() {
+            renderSheets();
+        }
+
+        // ==========================================
+        // 渲染右側 A4 學習單 DOM（精準還原圖片視覺）
+        // ==========================================
+        function renderSheets() {
+            const wrapper = document.getElementById('sheetsWrapper');
+            const mainTitle = document.getElementById('mainTitle').value || '動動腦・填字遊戲';
+            const subType = document.getElementById('subType').value;
+            const instructionText = document.getElementById('instructionText').value;
+
+            const subMetaString = subType.trim();
+
+            wrapper.innerHTML = '';
+
+            state.generatedSheets.forEach((sheet) => {
+                // 維持前一個版本寬敞適中的方格尺寸比例
+                const maxGridWidthPx = 640;  // 約 169mm
+                const maxGridHeightPx = 610; // 約 161mm
+                const cellSize = Math.floor(Math.min(maxGridWidthPx / sheet.cols, maxGridHeightPx / sheet.rows));
+                const fontSize = Math.max(16, Math.floor(cellSize * 0.54));
+
+                // 建立詞語勾選方框 HTML
+                const wordBadgesHTML = sheet.words.map(word => `
+                    <div class="word-badge">
+                        <span class="word-checkbox-icon"></span>
+                        <span>${escapeHTML(word)}</span>
+                    </div>
+                `).join('');
+
+                // 建立字陣表格 HTML
+                let tableRowsHTML = '';
+                for (let r = 0; r < sheet.rows; r++) {
+                    let cellsHTML = '';
+                    for (let c = 0; c < sheet.cols; c++) {
+                        const isAnswer = state.showAnswers && sheet.answerCells.has(`${r},${c}`);
+                        cellsHTML += `
+                            <td class="grid-cell ${isAnswer ? 'answer-highlight' : ''}" 
+                                style="width: ${cellSize}px; height: ${cellSize}px; font-size: ${fontSize}px;">
+                                ${escapeHTML(sheet.grid[r][c])}
+                            </td>
+                        `;
+                    }
+                    tableRowsHTML += `<tr>${cellsHTML}</tr>`;
+                }
+
+                // 組合整張 A4 頁面結構
+                const sheetEl = document.createElement('div');
+                sheetEl.className = 'a4-sheet';
+                sheetEl.innerHTML = `
+                    <!-- 1. 單行精簡頁首區：主標題 + 單元副標（左側）與 加寬姓名填寫線（右側） -->
+                    <div class="flex items-baseline justify-between gap-4 pb-3 border-b-2 border-[#334155]">
+                        <div class="flex items-baseline gap-3 flex-wrap">
+                            <h2 class="text-[28px] font-bold tracking-wide text-[#16302b] leading-tight">
+                                ${escapeHTML(mainTitle)}
+                            </h2>
+                            ${subMetaString ? `<span class="text-[17px] font-medium text-[#475569] tracking-wide">${escapeHTML(subMetaString)}</span>` : ''}
+                        </div>
+                        <div class="text-[17px] text-[#1e293b] font-medium shrink-0 flex items-baseline">
+                            <span>姓名：</span>
+                            <span class="inline-block w-[180px] border-b-[1.5px] border-[#334155]"></span>
+                        </div>
+                    </div>
+
+                    <!-- 2. 暖黃色玩法提示框（左粗橘黃邊框） -->
+                    <div class="mt-3.5 mb-4 bg-[#faf4e4] border-l-[5px] border-[#e09f3e] px-4 py-2.5 text-[15.5px] leading-relaxed text-[#1e293b]">
+                        ${escapeHTML(instructionText)}
+                    </div>
+
+                    <!-- 3. 要找的詞語列表區（固定每排 6 個整齊對齊） -->
+                    <div class="mb-4">
+                        <div class="text-[20px] font-normal text-[#16302b] mb-2.5">要找的詞語：</div>
+                        ${sheet.words.length > 0 
+                            ? `<div class="grid grid-cols-6 gap-2">${wordBadgesHTML}</div>` 
+                            : '<span class="text-sm text-slate-400">請在左側輸入詞語...</span>'}
+                    </div>
+
+                    <!-- 4. 中央方格字陣區 -->
+                    <div class="flex-1 flex items-center justify-center my-auto">
+                        <table class="grid-table">
+                            <tbody>
+                                ${tableRowsHTML}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                wrapper.appendChild(sheetEl);
+            });
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // ==========================================
+        // 預覽區縮放控制
+        // ==========================================
+        function adjustZoom(delta) {
+            state.zoomScale = Math.max(0.4, Math.min(1.3, +(state.zoomScale + delta).toFixed(2)));
+            applyZoom();
+        }
+
+        function fitZoomToScreen() {
+            const container = document.getElementById('previewContainer');
+            if (!container) return;
+            const availableWidth = container.clientWidth - 48; // 扣除左右 padding
+            const a4WidthPx = 794; // 210mm 在 96dpi 下約 794px
+            if (availableWidth < a4WidthPx) {
+                state.zoomScale = Math.max(0.38, +(availableWidth / a4WidthPx).toFixed(2));
+            } else {
+                state.zoomScale = 0.92;
+            }
+            applyZoom();
+        }
+
+        function applyZoom() {
+            const wrapper = document.getElementById('sheetsWrapper');
+            const label = document.getElementById('zoomLabel');
+            wrapper.style.transform = `scale(${state.zoomScale})`;
+            label.textContent = `${Math.round(state.zoomScale * 100)}%`;
+            
+            // 修正縮放後下方多餘的空白高度
+            const totalSheets = state.generatedSheets.length;
+            const a4HeightPx = 1123 + 24;
+            const unscaledHeight = totalSheets * a4HeightPx;
+            wrapper.style.height = `${unscaledHeight * state.zoomScale}px`;
+        }
+    </script>
+</body>
+</html>
