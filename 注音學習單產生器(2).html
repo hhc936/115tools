@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>注音學習單產生器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 載入芫荽體 (Iansui)、霞鶩文楷 (LXGW WenKai TC) 與思源黑體 -->
+<link href="https://fonts.googleapis.com/css2?family=Iansui&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 直接從 justfont 官方 GitHub CDN 定義 jf open 粉圓 2.0 字型 */
+@font-face {
+  font-family: 'jf-openhuninn';
+  src: url('https://cdn.jsdelivr.net/gh/justfont/open-huninn-font@master/font/jf-openhuninn-2.0.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root{
+  --bg:#E7EEE6; --panel:#FFFFFF; --ink:#1D2A24; --muted:#5B6B63; --line:#CFDBD2;
+  --green:#2E7A56; --green-soft:#DCEDE3; --red:#D0453B; --paper-shadow:0 1px 2px rgba(30,50,40,.12),0 8px 24px rgba(30,50,40,.10);
+  --ui:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --iansui:"Iansui","芫荽","LXGW WenKai TC","標楷體","DFKai-SB","BiauKai",serif;
+  --kai:"LXGW WenKai TC","標楷體","DFKai-SB","BiauKai","TW-Kai",serif;
+  --huninn:"jf-openhuninn","jf open 粉圓 2.0","jf open 粉圓 1.1","Noto Sans TC",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16201B; --panel:#1F2B25; --ink:#E6EEE9; --muted:#9DB0A6; --line:#34463C;
+    --green:#6BC49A; --green-soft:#24392E; --red:#F07B70; --paper-shadow:0 8px 28px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16201B; --panel:#1F2B25; --ink:#E6EEE9; --muted:#9DB0A6; --line:#34463C;
+  --green:#6BC49A; --green-soft:#24392E; --red:#F07B70; --paper-shadow:0 8px 28px rgba(0,0,0,.45);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:15px;line-height:1.55;min-height:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:minmax(320px,390px) 1fr;min-height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:22px 22px 160px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.stamp{width:54px;height:54px;border:2.5px solid var(--green);border-radius:8px;display:grid;grid-template-columns:1fr 14px;padding:4px;flex:none}
+.stamp span{font-family:var(--iansui);font-size:30px;line-height:44px;text-align:center;color:var(--green)}
+.stamp em{font-style:normal;font-family:var(--iansui);font-size:9px;line-height:1.05;writing-mode:vertical-rl;color:var(--green);display:flex;align-items:center;justify-content:center}
+.brand h1{font-family:var(--iansui);font-size:25px;margin:0;line-height:1.2;font-weight:700}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+
+.field{margin:0 0 16px}
+.field>label,.field>.lbl{display:block;font-weight:500;font-size:14px;margin-bottom:6px}
+textarea{width:100%;min-height:170px;resize:vertical;border:1.5px solid var(--line);border-radius:10px;padding:12px;background:transparent;font-family:var(--iansui);font-size:18px;line-height:1.7}
+input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;background:transparent}
+.row-btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ghost{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:5px 14px;font-size:13px;cursor:pointer}
+.ghost:hover{border-color:var(--green);color:var(--green)}
+
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1.5px solid var(--line);background:transparent;border-radius:9px;padding:7px 12px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+:root[data-theme="dark"] .seg button[aria-pressed="true"]{color:#0F1A14}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .seg button[aria-pressed="true"]{color:#0F1A14}}
+.modes button{flex:1 1 calc(50% - 6px);text-align:left;padding:9px 12px}
+.modes small{display:block;font-size:12px;opacity:.8}
+
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.checks label{display:flex;align-items:center;gap:7px;font-size:14px;cursor:pointer}
+.checks input{width:18px;height:18px;accent-color:var(--green)}
+
+.status{border-left:3px solid var(--red);background:var(--green-soft);padding:10px 12px;border-radius:0 8px 8px 0;font-size:13.5px;margin:4px 0 16px}
+.status b{color:var(--red)}
+.printbar{position:fixed;left:0;bottom:0;width:390px;max-width:100%;padding:10px 22px calc(12px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;z-index:5}
+.pb-top{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted)}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.act{border:1.5px solid var(--green);color:var(--green);background:transparent;border-radius:10px;padding:10px 4px;font-weight:700;font-size:15px;cursor:pointer;line-height:1.2}
+.act:hover{background:var(--green-soft)}
+.act.fill{background:var(--green);color:#fff}
+.act.fill:hover{filter:brightness(1.06);background:var(--green)}
+.act:disabled{opacity:.5;cursor:wait}
+:root[data-theme="dark"] .act.fill{color:#141414}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .act.fill{color:#141414}}
+.toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--panel);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.primary{flex:1;border:0;background:var(--green);color:#fff;border-radius:12px;padding:12px 16px;font-weight:700;font-size:16px;cursor:pointer}
+:root[data-theme="dark"] .primary{color:#0F1A14}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .primary{color:#0F1A14}}
+
+.preview{padding:28px 24px 60px;overflow-x:hidden}
+.pv-note{max-width:820px;margin:0 auto 14px;color:var(--muted);font-size:13.5px}
+.pages{display:flex;flex-direction:column;align-items:center;gap:22px}
+.pw{position:relative;flex:none}
+.err{max-width:640px;margin:40px auto;padding:16px;border:2px dashed var(--red);border-radius:12px;color:var(--red)}
+
+/* ---------- 紙張 ---------- */
+.page{width:210mm;height:297mm;background:#fff;color:#1a1a1a;padding:12mm 12mm 10mm;position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:var(--paper-shadow);display:flex;flex-direction:column;overflow:hidden;font-family:var(--pfont)}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:6mm;border-bottom:.5mm solid #2E7A56;padding-bottom:2.5mm;min-height:13mm}
+.pt{font-size:8.5mm;font-weight:700;line-height:1.1;letter-spacing:.5mm}
+.pf{display:flex;gap:4mm;font-size:4.2mm;white-space:nowrap}
+.pf span{display:flex;align-items:flex-end;gap:1mm}
+.pf i{display:inline-block;width:13mm;border-bottom:.3mm solid #333;height:5mm}
+.pf i.w{width:28mm}
+.pm{font-size:4mm;color:#2E7A56;margin:2.2mm 0 0;min-height:5mm}
+.pbody{flex:1;margin-top:3mm;display:flex;min-height:0;justify-content:center}
+.pin{display:flex;flex:none}
+.pbody.h .pin{flex-direction:column;align-items:flex-start}
+.pbody.v .pin{flex-direction:row-reverse;align-items:flex-start}
+.pfoot{font-size:3.3mm;color:#7b8a82;text-align:center;margin-top:2mm}
+
+.line{display:flex}
+.pbody.h .line{flex-direction:row;margin-bottom:calc(var(--s)*.3)}
+.pbody.v .line{flex-direction:column}
+.pbody.v .line+.line{margin-right:calc(var(--s)*.18)}
+.cell{display:flex;flex:none;position:relative}
+.pbody.h .cell+.cell{margin-left:-.25mm}
+.pbody.v .cell+.cell{margin-top:-.25mm}
+.cbox{width:var(--s);height:var(--s);position:relative;display:flex;align-items:center;justify-content:center;flex:none}
+.zcol{width:calc(var(--s)*.46);height:var(--s);display:flex;align-items:center;justify-content:center;padding-right:calc(var(--s)*.1);font-size:calc(var(--s)*.27);flex:none;font-family:var(--zfont)}
+.grid .cbox{border:.25mm solid #5FA07E}
+.grid .zcol{border:.25mm solid #5FA07E;border-left:0}
+.tian .cbox::before,.tian .cbox::after{content:"";position:absolute;pointer-events:none}
+.tian .cbox::before{left:50%;top:0;bottom:0;border-left:.2mm dashed #A9CDB8}
+.tian .cbox::after{top:50%;left:0;right:0;border-top:.2mm dashed #A9CDB8}
+.ch{font-size:calc(var(--s)*.8);line-height:1;position:relative;z-index:1}
+.ch.tr{color:#C3CCC7}
+.pu,.lt{font-size:calc(var(--s)*.7);line-height:1;position:relative;z-index:1}
+.lt{font-family:"Noto Sans TC",sans-serif;font-size:calc(var(--s)*.6)}
+.tail{position:absolute;right:calc(var(--s)*.02);bottom:calc(var(--s)*.02);font-size:calc(var(--s)*.4);line-height:1;z-index:2}
+
+.zs{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.02}
+.zs b{display:block;font-weight:400}
+.zs .tn{position:absolute;left:100%;bottom:.55em;font-style:normal;line-height:1;margin-left:-.02em}
+.zs .nt{display:block;font-style:normal;line-height:.5;height:.5em;text-align:center}
+
+/* 螢幕上的編輯提示（列印不會出現） */
+.page .cell[data-k]{cursor:pointer}
+.page .cell[data-k]:hover .cbox{background:#EFF7F2}
+.showpoly .cell.poly::after{content:"";position:absolute;left:18%;right:18%;bottom:calc(var(--s)*.06);height:.7mm;border-radius:1mm;background:#E0564B;opacity:.85;z-index:3}
+.showpoly .cell.ed::after{content:"";position:absolute;left:1mm;top:1mm;width:1.6mm;height:1.6mm;border-radius:50%;background:#2E7A56;z-index:3}
+/* 測驗出題標記：橘色右上角圓點代表該字有自訂測驗挖空／描寫設定 */
+.showpoly .cell.q-custom::before{content:"";position:absolute;right:1mm;top:1mm;width:1.6mm;height:1.6mm;border-radius:50%;background:#D97706;z-index:3}
+
+/* 側邊欄測驗出題工具列 */
+.quiz-box{background:var(--green-soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 16px}
+.quiz-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:13.5px;font-weight:700}
+.quiz-toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:var(--green)}
+.quiz-toggle input{width:17px;height:17px;accent-color:var(--green)}
+.quiz-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.quiz-meta{font-size:12.5px;color:var(--muted);line-height:1.45}
+
+/* ---------- 讀音編輯 ---------- */
+.ov{position:fixed;inset:0;background:rgba(10,20,15,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.ov.open{display:flex}
+.ed-box{background:var(--panel);border-radius:18px;width:min(460px,100%);max-height:calc(100% - 20px);overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.ed-top{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+.ed-char{display:flex;border:2px solid var(--green);border-radius:8px;overflow:hidden;background:#fff;color:#1a1a1a;--s:22mm;font-family:var(--pfont)}
+.ed-char .zcol{border-left:1px dashed #A9CDB8}
+.ed-meta{font-size:13.5px;color:var(--muted)}
+.ed-meta b{color:var(--ink);font-size:15px}
+.cands{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.cands button{border:1.5px solid var(--line);background:transparent;border-radius:10px;padding:6px 14px;font-size:20px;cursor:pointer;font-family:var(--iansui)}
+.cands button[aria-pressed="true"]{border-color:var(--green);background:var(--green-soft)}
+.zin{display:flex;gap:8px}
+.zin input{font-size:20px;font-family:var(--iansui);letter-spacing:2px}
+.pad{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:10px 0 14px}
+.pad button{border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px 0;font-size:17px;cursor:pointer;font-family:var(--iansui)}
+.pad button.tone{background:var(--green-soft)}
+.ed-opts{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;font-size:14px}
+.ed-opts label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.ed-opts input{width:18px;height:18px;accent-color:var(--green)}
+.ed-actions{display:flex;gap:8px;justify-content:flex-end}
+.ed-actions .primary{flex:none;padding:10px 22px}
+
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:18px 16px 18px}
+  .printbar{width:100%;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+  .preview{padding:18px 12px 160px}
+  .checks{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:no-preference){ .ed-box{animation:pop .18s ease-out} @keyframes pop{from{transform:translateY(8px);opacity:.4}} }
+
+@page{size:A4;margin:0}
+@media print{
+  :root{padding:0}
+  body{background:#fff}
+  .side,.printbar,.pv-note,.ov,.toast{display:none!important}
+  .app{display:block}
+  .preview{padding:0}
+  .pages{display:block;gap:0}
+  .pw{width:auto!important;height:auto!important}
+  .page{position:relative;transform:none!important;box-shadow:none;break-after:page;page-break-after:always}
+  .page:last-child{break-after:auto;page-break-after:auto}
+  .cell::after{display:none!important}
+  .page .cell[data-k]:hover .cbox{background:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="stamp" aria-hidden="true"><span>注</span><em>ㄓㄨˋ</em></div>
+      <div><h1>注音學習單產生器</h1><p>貼上課文，自動加注音，印成 A4 學習單</p></div>
+    </div>
+
+    <div class="field">
+      <label for="txt">課文內容</label>
+      <textarea id="txt" placeholder="在這裡貼上文章，一行一段"></textarea>
+      <div class="row-btns">
+        <button class="ghost" id="btnSample" type="button">放入範例文章</button>
+        <button class="ghost" id="btnClear" type="button">清空</button>
+        <button class="ghost" id="btnResetOv" type="button">還原所有手動讀音</button>
+      </div>
+    </div>
+
+    <div class="status" id="status">貼上文章後，右邊會出現學習單。</div>
+
+    <div class="field">
+      <label for="title">學習單標題</label>
+      <input type="text" id="title" value="注音閱讀單">
+    </div>
+
+    <div class="field">
+      <span class="lbl">練習方式</span>
+      <div class="seg modes" id="segMode">
+        <button type="button" data-v="full">注音閱讀<small>國字＋注音</small></button>
+        <button type="button" data-v="zy2char">看注音寫國字<small>國字格留空</small></button>
+        <button type="button" data-v="char2zy">看國字寫注音<small>注音格留空</small></button>
+        <button type="button" data-v="trace">描寫練習<small>淡色字可描</small></button>
+      </div>
+    </div>
+
+    <div class="field" id="scopeField">
+      <span class="lbl">練習的字</span>
+      <div class="seg" id="segScope">
+        <button type="button" data-v="all">全部的字</button>
+        <button type="button" data-v="pick">只練我點選的字</button>
+      </div>
+    </div>
+
+    <!-- 測驗挖空／清除國字與注音快捷控制 -->
+    <div class="quiz-box" id="quizBox">
+      <div class="quiz-head">
+        <label class="quiz-toggle">
+          <input type="checkbox" id="cQuizTap">
+          <span>點字快速清除出題</span>
+        </label>
+        <span class="quiz-meta" id="quizCount">已設 0 字</span>
+      </div>
+      <div class="quiz-meta" id="quizHint">開啟後，直接點預覽中的字即可循環或指定清除注音、清除國字；也可在單字編輯視窗個別設定。</div>
+      <div class="seg" id="segQuizAction" style="margin-top:8px">
+        <button type="button" data-v="cycle">點一下循環</button>
+        <button type="button" data-v="hideZy">清注音（填注音）</button>
+        <button type="button" data-v="hideChar">清國字（填國字）</button>
+        <button type="button" data-v="trace">改淡字描寫</button>
+      </div>
+      <div class="quiz-actions">
+        <button class="ghost" id="btnClearQuiz" type="button">清除所有測驗挖空</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="lbl">字的大小</span>
+      <div class="seg" id="segSize">
+        <button type="button" data-v="20">特大</button>
+        <button type="button" data-v="16">大</button>
+        <button type="button" data-v="12.5">中</button>
+        <button type="button" data-v="10">小</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="lbl">字體</span>
+      <div class="seg" id="segFont">
+        <button type="button" data-v="iansui">芫荽體（教育部標準）</button>
+        <button type="button" data-v="huninn">粉圓體</button>
+        <button type="button" data-v="kai">楷書</button>
+        <button type="button" data-v="biaukai">標楷體（電腦內建）</button>
+        <button type="button" data-v="hei">黑體</button>
+      </div>
+    </div>
+
+    <div class="field checks">
+      <label><input type="checkbox" id="cGrid"> 方格線</label>
+      <label><input type="checkbox" id="cTian"> 田字格虛線</label>
+      <label><input type="checkbox" id="cIndent"> 段首空兩格</label>
+      <label><input type="checkbox" id="cHeader"> 班級姓名欄</label>
+      <label><input type="checkbox" id="cAnswer"> 附解答頁</label>
+      <label><input type="checkbox" id="cPoly"> 標出多音字</label>
+    </div>
+  </aside>
+
+  <main class="preview">
+    <p class="pv-note">點預覽中的任何一個字，可以改讀音或設定要練習的字；開啟「點字快速清除出題」後可直接點字清除注音或國字做成測驗。紅色底線是多音字，橘色點為自訂測驗字（列印時不會印出）。</p>
+    <div class="pages" id="pages"></div>
+  </main>
+</div>
+
+<div class="printbar">
+  <div class="pb-top"><span>列印或下載</span><span class="pagecount" id="pagecount"></span></div>
+  <div class="acts">
+    <button class="act fill" id="btnPrint" type="button">列印</button>
+    <button class="act" type="button" id="btnDocx">Word</button>
+    <button class="act" type="button" id="btnPptx">PPT</button>
+    <button class="act" type="button" id="btnPdf">PDF</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <div class="ed-box">
+    <div class="ed-top">
+      <div class="ed-char" id="edPreview"></div>
+      <div class="ed-meta"><b id="edTitle">修改讀音</b><div id="edCtx"></div></div>
+    </div>
+    <span class="lbl" style="font-size:14px;font-weight:500">可能的讀音</span>
+    <div class="cands" id="edCands"></div>
+    <span class="lbl" style="font-size:14px;font-weight:500">或自己輸入注音</span>
+    <div class="zin"><input type="text" id="edInput" placeholder="例：ㄏㄤˊ" autocomplete="off"></div>
+    <div class="pad" id="edPad"></div>
+    <div class="ed-opts">
+      <label><input type="checkbox" id="edAll"> 套用到文章中所有的「<span id="edSame"></span>」</label>
+      <label id="edPickWrap"><input type="checkbox" id="edPick"> 把這個字列為練習的字</label>
+      <div id="edQuizWrap" style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px dashed var(--line)">
+        <span style="font-weight:500">這個字的測驗顯示（適合做填空測驗）：</span>
+        <div class="seg" id="segCellQuiz">
+          <button type="button" data-v="default">跟隨上方練習方式</button>
+          <button type="button" data-v="hideZy">清除注音（留空填注音）</button>
+          <button type="button" data-v="hideChar">清除國字（留空填國字）</button>
+          <button type="button" data-v="trace">淡色描寫</button>
+        </div>
+      </div>
+    </div>
+    <div class="ed-actions">
+      <button class="ghost" id="edAuto" type="button">改回自動讀音</button>
+      <button class="ghost" id="edCancel" type="button">取消</button>
+      <button class="primary" id="edSave" type="button">確定</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.4/dist/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/t2cn.js"></script>
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const pagesEl=$('#pages');
+
+if(!window.pinyinPro||!window.OpenCC){
+  pagesEl.innerHTML='<div class="err">注音字典沒有載入成功，請確認網路連線後重新整理頁面。</div>';
+  return;
+}
+const toSimp=OpenCC.Converter({from:'tw',to:'cn'});
+const PY=(s,o)=>pinyinPro.pinyin(s,Object.assign({toneType:'num',toneSandhi:false},o||{}));
+
+/* ---------- 拼音 → 注音 ---------- */
+const INIT_ZY={b:'ㄅ',p:'ㄆ',m:'ㄇ',f:'ㄈ',d:'ㄉ',t:'ㄊ',n:'ㄋ',l:'ㄌ',g:'ㄍ',k:'ㄎ',h:'ㄏ',j:'ㄐ',q:'ㄑ',x:'ㄒ',zh:'ㄓ',ch:'ㄔ',sh:'ㄕ',r:'ㄖ',z:'ㄗ',c:'ㄘ',s:'ㄙ'};
+const INITS=['zh','ch','sh','b','p','m','f','d','t','n','l','g','k','h','j','q','x','r','z','c','s'];
+const FIN_ZY={'':'',a:'ㄚ',o:'ㄛ',e:'ㄜ','ê':'ㄝ',ai:'ㄞ',ei:'ㄟ',ao:'ㄠ',ou:'ㄡ',an:'ㄢ',en:'ㄣ',ang:'ㄤ',eng:'ㄥ',er:'ㄦ',ong:'ㄨㄥ',
+ i:'ㄧ',ia:'ㄧㄚ',io:'ㄧㄛ',ie:'ㄧㄝ',iai:'ㄧㄞ',iao:'ㄧㄠ',iou:'ㄧㄡ',ian:'ㄧㄢ',in:'ㄧㄣ',iang:'ㄧㄤ',ing:'ㄧㄥ',iong:'ㄩㄥ',
+ u:'ㄨ',ua:'ㄨㄚ',uo:'ㄨㄛ',uai:'ㄨㄞ',uei:'ㄨㄟ',uan:'ㄨㄢ',uen:'ㄨㄣ',uang:'ㄨㄤ',ueng:'ㄨㄥ',
+ v:'ㄩ',ve:'ㄩㄝ',van:'ㄩㄢ',vn:'ㄩㄣ'};
+const Y_MAP={yi:'i',ya:'ia',yo:'io',ye:'ie',yai:'iai',yao:'iao',you:'iou',yan:'ian',yin:'in',yang:'iang',ying:'ing',yong:'iong',yu:'v',yue:'ve',yuan:'van',yun:'vn'};
+const W_MAP={wu:'u',wa:'ua',wo:'uo',wai:'uai',wei:'uei',wan:'uan',wen:'uen',wang:'uang',weng:'ueng'};
+const SPECIAL={m:'ㄇ',n:'ㄣ',ng:'ㄫ',hm:'ㄏㄇ',hng:'ㄏㄫ','ê':'ㄝ',er:'ㄦ'};
+function py2zy(p){
+  if(!p) return null;
+  const m=String(p).toLowerCase().replace(/u:|ü/g,'v').match(/^([a-zê]+)([0-5])?$/);
+  if(!m) return null;
+  let s=m[1], t=m[2]===undefined?1:+m[2]; if(t===5) t=0;
+  if(SPECIAL[s]) return {s:SPECIAL[s],t};
+  let ini='';
+  for(const i of INITS){ if(s.startsWith(i)&&s.length>i.length){ini=i;break;} }
+  let fin=s.slice(ini.length);
+  if(!ini){ if(s[0]==='y') fin=Y_MAP[s]; else if(s[0]==='w') fin=W_MAP[s]; }
+  if(fin==null) return null;
+  if(['zh','ch','sh','r','z','c','s'].includes(ini)&&fin==='i') fin='';
+  if(['j','q','x'].includes(ini)&&fin[0]==='u') fin='v'+fin.slice(1);
+  if(fin==='iu') fin='iou'; else if(fin==='ui') fin='uei'; else if(fin==='un') fin='uen';
+  if(!(fin in FIN_ZY)) return null;
+  const out=(INIT_ZY[ini]||'')+FIN_ZY[fin];
+  return out?{s:out,t}:null;
+}
+const TONE_MARK={2:'ˊ',3:'ˇ',4:'ˋ'};
+const zyStr=z=>z?((z.t===0?'˙':'')+z.s+(TONE_MARK[z.t]||'')):'';
+function parseZy(str){
+  str=(str||'').trim(); if(!str) return null;
+  let t=1;
+  if(/[˙·0]/.test(str)) t=0; else if(/[ˊ2]/.test(str)) t=2; else if(/[ˇ3]/.test(str)) t=3; else if(/[ˋ4]/.test(str)) t=4;
+  const s=[...str].filter(c=>/[\u3105-\u312F]/.test(c)).join('');
+  return s?{s,t}:null;
+}
+
+/* 台灣《國語辭典》常見讀音（和大陸字典不同的字） */
+const TW={'危':'wei2','微':'wei2','期':'qi2','企':'qi4','帆':'fan2','質':'zhi2','暫':'zhan4','擊':'ji2','息':'xi2','惜':'xi2','昔':'xi2','夕':'xi4',
+ '究':'jiu4','跌':'die2','綜':'zong4','播':'bo4','識':'shi4','髮':'fa3','蝸':'gua1','垃':'le4','圾':'se4','血':'xie3','誰':'shei2','癌':'yan2',
+ '堤':'ti2','酵':'xiao4','淑':'shu2','叔':'shu2','穴':'xue4','攜':'xi1','檔':'dang3','寂':'ji4','液':'yi4','夾':'jia2'};
+/* 國小常見、需要依上下文判斷的破音字 */
+const POLY_WATCH=new Set([...'行長重還樂得地了著和為種中傳調好少乾數處教朝更當看假應相分差空參強解覺都度量難便發降將曲藏說率給背薄冠折塞殼削露興要只正盛轉漂盡倒結奇曾省禁彈乘仔扇散泊縫舍模作似吐燕便答應喝還卡朝轉累露處號沒幾']);
+/* 台灣習慣保留輕聲的字 */
+const KEEP_NEUTRAL=new Set([...'的了著嗎呢吧啊呀哇啦喔哦們麼子頭得地嘛囉唷']);
+const HAN=/\p{Script=Han}/u;
+const CLOSE_P=/[，。、；：！？」』）】》〉…—,.;:!?)]/;
+const VERT={'「':'﹁','」':'﹂','『':'﹃','』':'﹄','（':'︵','）':'︶','《':'︽','》':'︾','〈':'︿','〉':'﹀','【':'︻','】':'︼','…':'︙','—':'︱','：':'︰','；':'︔','(':'︵',')':'︶','～':'︴'};
+
+function candidates(ch,sc,cur){
+  const map=new Map();
+  const add=z=>{ if(z){ const k=zyStr(z); if(!map.has(k)) map.set(k,z); } };
+  add(cur);
+  if(TW[ch]) add(py2zy(TW[ch]));
+  for(const c of new Set([ch,sc])){
+    try{ (PY(c,{multiple:true,type:'array'})||[]).forEach(p=>add(py2zy(p))); }catch(e){}
+  }
+  return [...map.values()];
+}
+
+function analyze(text){
+  const paras=text.split(/\n/).map(p=>p.replace(/[ \t\u3000\r]+/g,'')).filter(p=>p.length);
+  return paras.map((p,pi)=>{
+    const chars=Array.from(p);
+    let simp=Array.from(toSimp(p));
+    if(simp.length!==chars.length) simp=chars.map(c=>toSimp(c));
+    let pys=[];
+    try{ pys=PY(simp.join(''),{type:'array'}); }catch(e){}
+    if(pys.length!==chars.length) pys=simp.map(c=>{try{return PY(c);}catch(e){return '';}});
+    return chars.map((ch,ci)=>{
+      if(!HAN.test(ch)) return {ch,pi,ci,han:false,punct:!/[A-Za-z0-9０-９Ａ-Ｚａ-ｚ]/.test(ch)};
+      let z=py2zy(pys[ci]);
+      if(z&&z.t===0&&!(KEEP_NEUTRAL.has(ch)||(ci>0&&chars[ci-1]===ch))){
+        const r=py2zy(PY(ch))||py2zy(PY(simp[ci]));
+        if(r&&r.t!==0) z=r;
+      }
+      if(TW[ch]) z=py2zy(TW[ch]);
+      const cands=candidates(ch,simp[ci],z);
+      return {ch,pi,ci,han:true,auto:z,cands,poly:cands.length>1&&POLY_WATCH.has(ch)};
+    });
+  });
+}
+
+/* ---------- 狀態 ---------- */
+const SAMPLE='秋天到了，校園裡的楓樹換上紅色的新衣。小明和同學在操場上撿落葉，把葉子夾進課本裡當書籤。\n老師說：「每一片葉子都不一樣，就像每個人都有自己的樣子。」大家聽了，都開心的笑了。';
+const DEF={text:SAMPLE,title:'注音閱讀單',mode:'full',scope:'all',quizTap:false,quizAction:'cycle',dir:'v',size:'16',font:'iansui',grid:true,tian:false,indent:true,header:true,answer:true,poly:true,ov:{}};
+let S=Object.assign({},DEF);
+try{ const saved=JSON.parse(localStorage.getItem('zhuyin-sheet')||'null'); if(saved) S=Object.assign({},DEF,saved); }catch(e){}
+if(!['iansui','huninn','kai','biaukai','hei'].includes(S.font)) S.font='iansui';
+if(!['cycle','hideZy','hideChar','trace'].includes(S.quizAction)) S.quizAction='cycle';
+
+const save=()=>{ try{ localStorage.setItem('zhuyin-sheet',JSON.stringify(S)); }catch(e){} };
+let data=[];
+
+const FONTS={
+  iansui:'"Iansui","芫荽","LXGW WenKai TC","標楷體","DFKai-SB","BiauKai",serif',
+  huninn:'"jf-openhuninn","jf open 粉圓 2.0","jf open 粉圓 1.1","Noto Sans TC","PingFang TC",sans-serif',
+  kai:'"LXGW WenKai TC","標楷體","DFKai-SB","BiauKai",serif',
+  biaukai:'"標楷體","DFKai-SB","BiauKai","TW-Kai","LXGW WenKai TC",serif',
+  hei:'"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'
+};
+const MODE_TEXT={
+  full:'',
+  zy2char:'看注音，在方格裡寫出國字。',
+  char2zy:'看國字，在右邊的格子寫出注音。',
+  trace:'照著淡色的字描寫一次，邊寫邊唸出注音。'
+};
+
+const ovKey=tk=>tk.pi+':'+tk.ci;
+function getOv(tk){ const o=S.ov[ovKey(tk)]; return (o&&o.c===tk.ch)?o:null; }
+function curZy(tk){ const o=getOv(tk); return (o&&o.z)?o.z:tk.auto; }
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function zyHTML(z){
+  if(!z) return '';
+  return '<span class="zs">'+(z.t===0?'<i class="nt">˙</i>':'')+[...z.s].map(c=>'<b>'+c+'</b>').join('')+(TONE_MARK[z.t]?'<i class="tn">'+TONE_MARK[z.t]+'</i>':'')+'</span>';
+}
+
+function cellHTML(tk,mode,answer){
+  if(tk.blank) return '<div class="cell"><div class="cbox"></div><div class="zcol"></div></div>';
+  let ch=tk.ch; if(S.dir==='v') ch=VERT[ch]||ch;
+  const tail=tk.tail?'<span class="tail">'+esc(S.dir==='v'?tk.tail.split('').map(c=>VERT[c]||c).join(''):tk.tail)+'</span>':'';
+  if(!tk.han) return '<div class="cell"><div class="cbox"><span class="'+(tk.punct?'pu':'lt')+'">'+esc(ch)+'</span>'+tail+'</div><div class="zcol"></div></div>';
+  const o=getOv(tk), z=curZy(tk);
+  const target=S.scope==='all'||(o&&o.p);
+  const m=answer?'full':mode;
+  const q=(!answer&&o&&o.q)?o.q:'default';
+  const hideChar=(q==='hideChar')||(q==='default'&&m==='zy2char'&&target);
+  const hideZy=(q==='hideZy')||(q==='default'&&m==='char2zy'&&target);
+  const trace=(!hideChar&&!hideZy)&&((q==='trace')||(q==='default'&&m==='trace'&&target));
+  const cls=['cell'];
+  if(tk.poly&&!(o&&o.z)) cls.push('poly');
+  if(o&&(o.z||o.p)) cls.push('ed');
+  if(!answer&&o&&o.q&&o.q!=='default') cls.push('q-custom');
+  return '<div class="'+cls.join(' ')+'" data-k="'+ovKey(tk)+'"><div class="cbox">'+(hideChar?'':'<span class="ch'+(trace?' tr':'')+'">'+esc(ch)+'</span>')+tail+'</div><div class="zcol">'+(hideZy?'':zyHTML(z))+'</div></div>';
+}
+
+function dims(){
+  const s=parseFloat(S.size), W=186, H=S.header?228:240;
+  const cw=s*1.46-0.25, ch=s-0.25;
+  if(S.dir==='h'){ const g=s*.3, per=Math.floor(W/cw); return {s,per,rows:Math.floor((H+g)/(s+g)),iw:per*cw+.25}; }
+  const g=s*.18, rows=Math.floor((W+g)/(cw+.25+g)); return {s,per:Math.floor(H/ch),rows,iw:rows*(cw+.25+g)-g};
+}
+
+function buildLines(per){
+  const lines=[];
+  for(const p of data){
+    let line=S.indent?[{blank:true},{blank:true}]:[];
+    for(const tk of p){
+      if(line.length>=per){
+        if(!tk.han&&CLOSE_P.test(tk.ch)&&line.length){ const last=line[line.length-1]; last.tail=(last.tail||'')+tk.ch; continue; }
+        lines.push(line); line=[];
+      }
+      line.push(Object.assign({},tk));
+    }
+    if(line.length) lines.push(line);
+  }
+  return lines;
+}
+
+function pageHTML(lines,n,total,answer,d,exp){
+  const head=S.header
+    ?'<div class="ph"><div class="pt">'+esc(S.title||'')+'</div><div class="pf"><span>班級<i></i></span><span>座號<i></i></span><span>姓名<i class="w"></i></span></div></div>'
+    :'<div class="ph"><div class="pt">'+esc(S.title||'')+'</div></div>';
+  const note=answer?'解答':(MODE_TEXT[S.mode]||'');
+  const body=lines.map(l=>'<div class="line">'+l.map(tk=>cellHTML(tk,S.mode,answer)).join('')+'</div>').join('');
+  const cls=['page',S.grid?'grid':'',S.tian?'tian':'',S.poly&&!answer&&!exp?'showpoly':''].join(' ');
+  const zfont=S.font==='hei'?FONTS.hei:(S.font==='huninn'?FONTS.huninn:(S.font==='iansui'?FONTS.iansui:FONTS.kai));
+  const pg='<div class="'+cls+'" style="--s:'+d.s+'mm;--pfont:'+FONTS[S.font].replace(/"/g,"'")+';--zfont:'+zfont.replace(/"/g,"'")+'">'+head+(S.header||note?'<div class="pm">'+note+'</div>':'')+'<div class="pbody '+S.dir+'"><div class="pin" style="width:'+d.iw.toFixed(2)+'mm">'+body+'</div></div><div class="pfoot">'+n+' / '+total+'</div></div>';
+  return exp?pg:'<div class="pw">'+pg+'</div>';
+}
+
+function buildChunks(){
+  const d=dims(), lines=buildLines(d.per), chunks=[];
+  for(let i=0;i<lines.length;i+=d.rows) chunks.push(lines.slice(i,i+d.rows));
+  const hasCustomQuiz=data.flat().some(tk=>{
+    if(!tk.han) return false;
+    const o=getOv(tk);
+    return !!(o&&o.q&&o.q!=='default');
+  });
+  return {d,chunks,withAns:S.answer&&(S.mode!=='full'||hasCustomQuiz)};
+}
+function render(){
+  if(!data.length){ pagesEl.innerHTML=''; $('#pagecount').textContent=''; fit(); return; }
+  const {d,chunks,withAns}=buildChunks();
+  const total=chunks.length*(withAns?2:1);
+  let html=chunks.map((c,i)=>pageHTML(c,i+1,total,false,d)).join('');
+  if(withAns) html+=chunks.map((c,i)=>pageHTML(c,chunks.length+i+1,total,true,d)).join('');
+  pagesEl.innerHTML=html;
+  $('#pagecount').textContent='共 '+total+' 頁 A4';
+  updateQuizCount();
+  fit();
+}
+
+let mmPx=null;
+function fit(){
+  if(mmPx===null){ const t=document.createElement('div'); t.style.cssText='position:absolute;visibility:hidden;width:210mm;height:297mm'; document.body.appendChild(t); mmPx={w:t.offsetWidth,h:t.offsetHeight}; t.remove(); }
+  const avail=pagesEl.clientWidth||pagesEl.parentElement.clientWidth;
+  const sc=Math.min(1,(avail-4)/mmPx.w);
+  pagesEl.querySelectorAll('.pw').forEach(pw=>{
+    pw.style.width=(mmPx.w*sc)+'px'; pw.style.height=(mmPx.h*sc)+'px';
+    pw.firstChild.style.transform='scale('+sc+')';
+  });
+}
+window.addEventListener('resize',fit);
+
+function updateStatus(){
+  let n=0,poly=0,unset=0,picked=0,qCount=0;
+  data.forEach(p=>p.forEach(tk=>{
+    if(!tk.han) return; n++;
+    const o=getOv(tk);
+    if(!tk.auto&&!(o&&o.z)) unset++;
+    if(tk.poly&&!(o&&o.z)){ poly++; }
+    if(o&&o.p) picked++;
+    if(o&&o.q&&o.q!=='default') qCount++;
+  }));
+  const st=$('#status');
+  if(!n){ st.innerHTML='貼上文章後，右邊會出現學習單。'; return; }
+  let h='共 '+n+' 個字';
+  h+= poly?'，其中 <b>'+poly+'</b> 個是多音字，請點預覽中畫紅線的字確認讀音。':'，沒有需要確認的多音字。';
+  if(unset) h+='另有 '+unset+' 個字查不到注音，請點選補上。';
+  if(S.mode!=='full'&&S.scope==='pick') h+='<br>已點選 '+picked+' 個練習的字'+(picked?'':'：點預覽中的字，勾選「列為練習的字」')+'。';
+  if(qCount) h+='<br>已設定 <b>'+qCount+'</b> 個測驗挖空／描寫字（自動附上解答頁）。';
+  st.innerHTML=h;
+}
+
+function updateQuizCount(){
+  let qCount=0;
+  data.forEach(p=>p.forEach(tk=>{
+    if(!tk.han) return;
+    const o=getOv(tk);
+    if(o&&o.q&&o.q!=='default') qCount++;
+  }));
+  const el=$('#quizCount');
+  if(el) el.textContent='已設 '+qCount+' 字';
+}
+
+/* ---------- 控制項 ---------- */
+function bindSeg(id,key){
+  const el=$(id);
+  if(!el) return;
+  const sync=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(S[key]))));
+  el.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; S[key]=b.dataset.v; sync(); save(); syncVis(); render(); updateStatus(); });
+  sync();
+}
+function bindCheck(id,key){ const el=$(id); if(!el) return; el.checked=!!S[key]; el.addEventListener('change',()=>{ S[key]=el.checked; save(); render(); }); }
+function syncVis(){ const sf=$('#scopeField'); if(sf) sf.style.display=S.mode==='full'?'none':''; }
+
+bindSeg('#segMode','mode'); bindSeg('#segScope','scope'); bindSeg('#segQuizAction','quizAction'); bindSeg('#segSize','size'); bindSeg('#segFont','font');
+bindCheck('#cGrid','grid'); bindCheck('#cTian','tian'); bindCheck('#cIndent','indent'); bindCheck('#cHeader','header'); bindCheck('#cAnswer','answer'); bindCheck('#cPoly','poly');
+
+const cQuizTap=$('#cQuizTap');
+cQuizTap.checked=!!S.quizTap;
+cQuizTap.addEventListener('change',()=>{
+  S.quizTap=cQuizTap.checked;
+  save();
+  toast(S.quizTap?'已開啟「點字快速清除出題」：點預覽中的字即可清除注音或國字':'已切回「點字開啟讀音編輯視窗」');
+});
+
+$('#btnClearQuiz').onclick=()=>{
+  let cleared=false;
+  Object.keys(S.ov).forEach(k=>{
+    if(S.ov[k]&&S.ov[k].q&&S.ov[k].q!=='default'){
+      S.ov[k].q='default';
+      cleared=true;
+      if(!S.ov[k].z&&!S.ov[k].p) delete S.ov[k];
+    }
+  });
+  if(cleared){
+    save(); render(); updateStatus();
+    toast('已清除所有單字測驗挖空設定');
+  }else{
+    toast('目前沒有自訂的測驗挖空字');
+  }
+};
+syncVis();
+
+const txt=$('#txt'), title=$('#title');
+txt.value=S.text; title.value=S.title;
+let tmr;
+txt.addEventListener('input',()=>{ clearTimeout(tmr); tmr=setTimeout(()=>{ S.text=txt.value; save(); run(); },350); });
+title.addEventListener('input',()=>{ S.title=title.value; save(); render(); });
+$('#btnSample').onclick=()=>{ txt.value=SAMPLE; S.text=SAMPLE; S.ov={}; save(); run(); };
+$('#btnClear').onclick=()=>{ txt.value=''; S.text=''; S.ov={}; save(); run(); txt.focus(); };
+$('#btnResetOv').onclick=()=>{ if(!Object.keys(S.ov).length) return; if(confirm('要清除所有手動改過的讀音和點選的練習字嗎？')){ S.ov={}; save(); render(); updateStatus(); } };
+$('#btnPrint').onclick=()=>{ if(!data.length){ txt.focus(); return; } window.print(); };
+
+function run(){ data=analyze(S.text||''); render(); updateStatus(); }
+
+/* ---------- 讀音編輯 ---------- */
+const ov=$('#ov'), edInput=$('#edInput');
+let edTk=null, lastFocus=null;
+let edQuizVal='default';
+const PAD=[...'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ'];
+$('#edPad').innerHTML=PAD.map(c=>'<button type="button" data-c="'+c+'">'+c+'</button>').join('')+['ˊ','ˇ','ˋ','˙'].map(c=>'<button type="button" class="tone" data-c="'+c+'" aria-label="聲調 '+c+'">'+c+'</button>').join('')+'<button type="button" class="tone" id="edBack" aria-label="刪除一個符號">⌫</button>';
+$('#edPad').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||!b.dataset.c) return; edInput.value+=b.dataset.c; edPreview(); });
+$('#edBack').onclick=()=>{ edInput.value=[...edInput.value].slice(0,-1).join(''); edPreview(); };
+edInput.addEventListener('input',edPreview);
+
+function edPreview(){
+  const z=parseZy(edInput.value);
+  $('#edPreview').innerHTML='<div class="cbox"><span class="ch">'+esc(edTk.ch)+'</span></div><div class="zcol">'+zyHTML(z)+'</div>';
+  const k=zyStr(z);
+  $('#edCands').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.z===k)));
+}
+function findTk(k){ const [pi,ci]=k.split(':').map(Number); return data[pi]&&data[pi][ci]; }
+function context(tk){ const p=data[tk.pi]; return p.slice(Math.max(0,tk.ci-4),tk.ci+5).map(t=>t===tk?'【'+t.ch+'】':t.ch).join(''); }
+
+function openEd(tk){
+  edTk=tk; lastFocus=document.activeElement;
+  const o=getOv(tk), z=curZy(tk);
+  $('#edCtx').textContent='……'+context(tk)+'……';
+  $('#edSame').textContent=tk.ch;
+  const same=data.flat().filter(t=>t.ch===tk.ch).length;
+  $('#edAll').checked=false; $('#edAll').parentElement.style.display=same>1?'':'none';
+  $('#edPickWrap').style.display=(S.mode!=='full'&&S.scope==='pick')?'':'none';
+  $('#edPick').checked=!!(o&&o.p);
+  edQuizVal=(o&&o.q)?o.q:'default';
+  syncCellQuizSeg();
+  $('#edCands').innerHTML=tk.cands.length?tk.cands.map(c=>'<button type="button" data-z="'+zyStr(c)+'">'+zyStr(c)+'</button>').join(''):'<span class="ed-meta">字典裡沒有這個字，請用下面的鍵盤輸入。</span>';
+  edInput.value=zyStr(z);
+  edPreview();
+  ov.classList.add('open');
+  setTimeout(()=>{ const b=$('#edCands button[aria-pressed="true"]')||edInput; b.focus(); },30);
+}
+function syncCellQuizSeg(){
+  $('#segCellQuiz').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===edQuizVal)));
+}
+$('#segCellQuiz').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b) return;
+  edQuizVal=b.dataset.v;
+  syncCellQuizSeg();
+});
+function closeEd(){ ov.classList.remove('open'); edTk=null; if(lastFocus) lastFocus.focus(); }
+$('#edCands').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; edInput.value=b.dataset.z; edPreview(); });
+$('#edCancel').onclick=closeEd;
+ov.addEventListener('click',e=>{ if(e.target===ov) closeEd(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&ov.classList.contains('open')) closeEd(); });
+
+$('#edSave').onclick=()=>{
+  if(!edTk) return;
+  const z=parseZy(edInput.value);
+  const pick=$('#edPick').checked;
+  const applyAll=$('#edAll').checked;
+  const targets=applyAll?data.flat().filter(t=>t.han&&t.ch===edTk.ch):[edTk];
+
+  targets.forEach(t=>{
+    const k=ovKey(t);
+    const sameAuto=z&&t.auto&&zyStr(z)===zyStr(t.auto);
+    const nextZ=(z&&!sameAuto)?z:null;
+    if(!nextZ&&!pick&&edQuizVal==='default'){
+      delete S.ov[k];
+    }else{
+      S.ov[k]={c:t.ch,z:nextZ,p:pick,q:edQuizVal};
+    }
+  });
+  save(); render(); updateStatus(); closeEd();
+};
+
+$('#edAuto').onclick=()=>{
+  if(!edTk) return;
+  const applyAll=$('#edAll').checked;
+  const targets=applyAll?data.flat().filter(t=>t.han&&t.ch===edTk.ch):[edTk];
+  targets.forEach(t=>{
+    const k=ovKey(t);
+    const cur=S.ov[k];
+    const keepQ=(cur&&cur.q&&cur.q!=='default')?cur.q:'default';
+    if((cur&&cur.p)||keepQ!=='default'){
+      S.ov[k]={c:t.ch,z:null,p:!!(cur&&cur.p),q:keepQ};
+    }else{
+      delete S.ov[k];
+    }
+  });
+  save(); render(); updateStatus(); closeEd();
+};
+
+/* 點擊預覽格：若開啟「點字快速清除出題」則直接切換該字清除注音／國字，否則開啟讀音編輯視窗 */
+function applyQuickQuiz(tk){
+  const k=ovKey(tk);
+  const cur=S.ov[k]||{c:tk.ch,z:null,p:false,q:'default'};
+  const nowQ=cur.q||'default';
+  let nextQ='default';
+
+  if(S.quizAction==='cycle'){
+    // 預設 -> 清注音（留空填注音） -> 清國字（留空填國字） -> 還原預設
+    const order=['default','hideZy','hideChar'];
+    nextQ=order[(order.indexOf(nowQ)+1)%order.length];
+  }else{
+    // 指定模式：再次點選同一個字則還原為預設
+    nextQ=(nowQ===S.quizAction)?'default':S.quizAction;
+  }
+
+  const nextObj={c:tk.ch,z:cur.z||null,p:!!cur.p,q:nextQ};
+  if(!nextObj.z&&!nextObj.p&&nextObj.q==='default'){
+    delete S.ov[k];
+  }else{
+    S.ov[k]=nextObj;
+  }
+  save(); render(); updateStatus();
+
+  const labelMap={default:'已還原「'+tk.ch+'」',hideZy:'已清除「'+tk.ch+'」的注音（填注音）',hideChar:'已清除「'+tk.ch+'」的國字（填國字）',trace:'已將「'+tk.ch+'」設為淡色描寫'};
+  toast(labelMap[nextQ]||'已更新「'+tk.ch+'」');
+}
+
+pagesEl.addEventListener('click',e=>{
+  const cell=e.target.closest('.cell[data-k]');
+  if(!cell) return;
+  const tk=findTk(cell.dataset.k);
+  if(!tk) return;
+  if(S.quizTap){
+    applyQuickQuiz(tk);
+  }else{
+    openEd(tk);
+  }
+});
+
+/* ---------- 提示與匯出 ---------- */
+let toastTmr;
+function toast(msg){
+  const el=$('#toast');
+  el.textContent=msg;
+  el.classList.add('show');
+  clearTimeout(toastTmr);
+  toastTmr=setTimeout(()=>el.classList.remove('show'),3000);
+}
+
+$('#btnDocx').onclick=()=>{
+  if(!data.length){ txt.focus(); return; }
+  const {d,chunks,withAns}=buildChunks();
+  const total=chunks.length*(withAns?2:1);
+  let bodyHtml=chunks.map((c,i)=>pageHTML(c,i+1,total,false,d,true)).join('');
+  if(withAns) bodyHtml+=chunks.map((c,i)=>pageHTML(c,chunks.length+i+1,total,true,d,true)).join('');
+
+  const styles=document.querySelector('style').innerHTML;
+  const docHtml=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>${esc(S.title||'注音學習單')}</title>
+<style>${styles}
+body{background:#fff}
+.page{position:relative;transform:none;box-shadow:none;page-break-after:always}
+.page:last-child{page-break-after:auto}
+</style></head><body>${bodyHtml}</body></html>`;
+
+  const blob=new Blob(['\ufeff',docHtml],{type:'application/msword;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=(S.title||'注音學習單')+'.doc';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('已下載 Word 檔（若開啟後跑版，請切換為「整頁模式」檢視）');
+};
+
+$('#btnPdf').onclick=()=>{
+  if(!data.length){ txt.focus(); return; }
+  toast('請在列印視窗的「目的地／印表機」選擇「另存為 PDF」');
+  setTimeout(()=>window.print(),450);
+};
+
+$('#btnPptx').onclick=()=>{
+  if(!data.length){ txt.focus(); return; }
+  toast('提示：建議先另存成 PDF，或將預覽畫面截圖貼入簡報以保留注音排版');
+};
+
+run();
+})();
+</script>
+</body>
+</html>
