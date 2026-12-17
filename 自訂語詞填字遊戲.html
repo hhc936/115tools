@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>自訂語詞填字遊戲紙本生成器</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入芫荽（Iansui）字體 -->
+  <link href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Iansui', 'Noto Sans TC', sans-serif;
+      background-color: #f3ede0;
+      background-image: linear-gradient(rgba(180, 168, 145, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(180, 168, 145, 0.18) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* 紙本學習單陰影與排版（標準 A4 橫向尺寸，鎖定單頁） */
+    .sheet {
+      background: #ffffff;
+      box-shadow: 0 10px 30px rgba(15, 46, 54, 0.1);
+      margin: 0 auto 2rem auto;
+      width: 297mm;
+      height: 210mm;
+      padding: 8mm 10mm;
+      box-sizing: border-box;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 填字格子樣式 */
+    .cw-cell {
+      position: relative;
+      border: 1.5px solid #1e293b;
+      background: #ffffff;
+      transition: background-color 0.2s, border-color 0.2s;
+    }
+    .cw-cell-empty {
+      border: none;
+      background: transparent;
+    }
+    .cw-input {
+      width: 100%;
+      height: 100%;
+      text-align: center;
+      font-weight: 700;
+      color: #0f172a;
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 0;
+      margin: 0;
+    }
+    .cw-input:focus {
+      background-color: #e0f2fe;
+    }
+    .cw-input.hint-char {
+      color: #0d7c86;
+      background-color: #f0fdfa;
+    }
+    .cw-cell.correct {
+      background-color: #dcfce7 !important;
+      border-color: #16a34a !important;
+    }
+    .cw-cell.wrong {
+      background-color: #fee2e2 !important;
+      border-color: #dc2626 !important;
+    }
+    .cw-num {
+      position: absolute;
+      top: 1px;
+      left: 3px;
+      font-size: 10px;
+      line-height: 1;
+      font-weight: 700;
+      color: #334155;
+      pointer-events: none;
+    }
+
+    /* 列印專用樣式 */
+    @page {
+      size: A4 landscape;
+      margin: 0;
+    }
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+        display: block !important;
+      }
+      main {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: none !important;
+        width: 100% !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-container {
+        display: block !important;
+        width: 297mm !important;
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .sheet {
+        box-shadow: none !important;
+        margin: 0 !important;
+        width: 297mm !important;
+        height: 209mm !important;
+        padding: 7mm 9mm !important;
+        page-break-before: auto;
+        page-break-after: always;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        border: none !important;
+        overflow: hidden !important;
+      }
+      .sheet:last-child {
+        page-break-after: auto;
+      }
+      .cw-cell.correct, .cw-cell.wrong {
+        background-color: #ffffff !important;
+        border-color: #1e293b !important;
+      }
+      .cw-input:focus {
+        background: transparent !important;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 頂部標題列 -->
+  <header class="no-print bg-[#0f2e36] text-white px-6 py-4 shadow-md border-b-4 border-[#0d7c86]">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-wide">自訂語詞填字遊戲紙本生成器</h1>
+        <p class="text-xs sm:text-sm text-teal-100/90 mt-0.5">貼上每課的語詞解釋與造句，自動過濾並產生可線上作答與列印的填字遊戲</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="generateAll()" class="bg-[#0d7c86] hover:bg-[#0b6870] text-white text-sm font-bold px-4 py-2 rounded-lg shadow transition">
+          重新排列題目
+        </button>
+        <button onclick="window.print()" class="bg-white hover:bg-slate-100 text-[#0f2e36] text-sm font-bold px-4 py-2 rounded-lg shadow transition">
+          列印 / 另存 PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-6">
+
+    <!-- 左側控制面板（列印時隱藏） -->
+    <aside class="no-print w-full lg:w-[360px] flex-shrink-0 bg-[#fbf7ee] border border-[#dfd5c0] rounded-xl p-5 shadow-sm h-fit space-y-5">
+
+      <!-- 語詞輸入區 -->
+      <section>
+        <div class="flex items-center justify-between mb-2">
+          <span class="bg-[#0f2e36] text-white text-xs font-bold px-2.5 py-1 rounded">語詞與解釋（支援整段複製貼上）</span>
+          <button onclick="loadSampleData()" class="text-xs text-[#0d7c86] hover:underline font-medium">載入範例課文</button>
+        </div>
+        <p class="text-xs text-slate-600 mb-2">
+          直接貼上電子書或 Word 的語詞解釋即可，系統會<strong class="text-teal-700">自動過濾編號與造句</strong>。
+        </p>
+        <textarea id="wordInput" rows="8" class="w-full p-2.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#0d7c86] focus:border-[#0d7c86] outline-none leading-relaxed bg-white" placeholder="直接貼上整課內容，例如：&#10;1. 廣闊：廣大寬闊。&#10;造句 世界很多國家的土地幅員廣闊。"></textarea>
+        <div id="wordStats" class="text-xs text-slate-600 mt-1.5 flex justify-between font-medium">
+          <span>已偵測：0 個有效語詞</span>
+          <span class="text-amber-700">支援單字與多字詞</span>
+        </div>
+      </section>
+
+      <!-- 選項設定 -->
+      <section class="space-y-2.5">
+        <span class="inline-block bg-[#0f2e36] text-white text-xs font-bold px-2.5 py-1 rounded">題目選項</span>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input id="optWordBank" type="checkbox" checked class="w-4 h-4 accent-[#0d7c86]">
+          <span>提供語詞庫（將答案語詞打散供挑選）</span>
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input id="optHintFirst" type="checkbox" class="w-4 h-4 accent-[#0d7c86]">
+          <span>先給提示字（每個詞先送第一個字）</span>
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input id="optHeaderInfo" type="checkbox" checked class="w-4 h-4 accent-[#0d7c86]">
+          <span>保留姓名、日期欄</span>
+        </label>
+      </section>
+
+      <!-- 解答卷模式 -->
+      <section>
+        <span class="inline-block bg-[#0f2e36] text-white text-xs font-bold px-2.5 py-1 rounded mb-2">解答卷</span>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-ans="each" class="ans-btn bg-[#0d7c86] text-white text-xs font-bold py-2 rounded border border-[#0d7c86]">接在後面</button>
+          <button type="button" data-ans="none" class="ans-btn bg-white text-slate-700 text-xs font-bold py-2 rounded border border-slate-300">不附解答</button>
+          <button type="button" data-ans="only" class="ans-btn bg-white text-slate-700 text-xs font-bold py-2 rounded border border-slate-300">只看解答</button>
+        </div>
+      </section>
+
+      <!-- 字級設定 -->
+      <section>
+        <span class="inline-block bg-[#0f2e36] text-white text-xs font-bold px-2.5 py-1 rounded mb-2">格子大小</span>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-size="1.6" class="size-btn bg-white text-slate-700 text-xs font-bold py-2 rounded border border-slate-300">標準 (1.6cm)</button>
+          <button type="button" data-size="1.8" class="size-btn bg-[#0d7c86] text-white text-xs font-bold py-2 rounded border border-[#0d7c86]">大格 (1.8cm)</button>
+          <button type="button" data-size="2.0" class="size-btn bg-white text-slate-700 text-xs font-bold py-2 rounded border border-slate-300">特大 (2.0cm)</button>
+        </div>
+      </section>
+
+      <!-- 標題與落款 -->
+      <section class="space-y-2">
+        <span class="inline-block bg-[#0f2e36] text-white text-xs font-bold px-2.5 py-1 rounded">標題與落款</span>
+        <input id="sheetTitle" type="text" value="語詞解釋・填字遊戲" class="w-full p-2 text-sm border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-[#0d7c86]" placeholder="主標題" />
+        <input id="sheetSubtitle" type="text" value="國語課堂練習" class="w-full p-2 text-sm border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-[#0d7c86]" placeholder="副標題或班級（可留空）" />
+      </section>
+
+      <!-- 操作按鈕 -->
+      <div class="pt-2 flex gap-2">
+        <button onclick="generateAll()" class="flex-1 bg-[#d94f21] hover:bg-[#c04218] text-white font-bold py-2.5 rounded-lg shadow transition">
+          產生題目
+        </button>
+        <button onclick="window.print()" class="px-4 bg-white hover:bg-slate-50 border border-slate-400 text-slate-800 font-bold py-2.5 rounded-lg transition">
+          列印
+        </button>
+      </div>
+    </aside>
+
+    <!-- 右側預覽區 -->
+    <section class="print-container flex-1 min-w-0">
+      <div id="statusBar" class="no-print text-sm text-slate-700 mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span id="statusText" class="font-medium">準備產生題目...</span>
+      </div>
+      <div id="outputArea"></div>
+    </section>
+
+  </main>
+
+  <script>
+    // 預設範例課文（使用者提供的海洋／鯊魚／虎鯨課文語詞）
+    const SAMPLE_DATA = `1.	廣闊：廣大寬闊。
+造句	世界很多國家的土地幅員廣闊，物產豐富。
+2.	鯊魚：軟骨魚綱鯊目軟骨魚類的統稱。約有二百至二百五十種。
+造句	魚翅是用鯊魚的鰭加工製成的食品，獵捕的過程非常殘忍，我們應該要拒絕食用。
+3.	拼盤：由多種菜餚或水果拼湊而成盤的食品。
+造句	餐會上的水果拼盤有很多種類的水果，不僅美味，而且非常好看。
+4.	虎鯨：動物名。為海豚科中體型最大的物種，體色黑，眼睛斜後方、下顎及腹部有明顯的白斑。
+造句	虎鯨又被叫做殺人鯨，但其實牠們很少攻擊人類。
+5.	叼：用嘴銜物。
+造句	貓媽媽叼著小貓咪搬家的樣子，真是太可愛了。
+6.	餵：飼養、拿食物給動物吃。
+造句	餵養小動物和餵養寶寶一樣，都需要愛心與耐心。
+7.	嘗鮮：品嘗、享用鮮美的食物或食用難得、罕見的食品。
+造句	聽說美食街新開了一間異國料理餐廳，我們忍不住想去嘗鮮。
+8.	燈籠魚：此指深海鮟鱇魚，多潛伏海底，前背鰭演化成一根發光竿狀物，會發出亮光以吸引小生物接近，故被稱為燈籠魚。
+造句	深海中一片漆黑，只能看見燈籠魚發出的微弱亮光，非常奇妙。
+9.	沉：沒入水中。與「浮」相對。
+造句	這艘漁船因為觸礁而沉沒了。
+10.	海豚：動物名。哺乳綱鯨目海豚科的統稱。
+造句	海豚的外形十分可愛，是很受歡迎的海洋生物。
+11.	鑽：穿行、穿進。
+造句	老鼠在狹小的牆洞間鑽來鑽去。
+12.	纏住：圍繞束縛。
+造句	蝴蝶在空中飛呀飛，一不小心就被蜘蛛網纏住了。
+13.	浪潮：海水漲落而形成的起伏波浪。
+造句	她漫步在沙灘上，凝視著眼前一波波的浪潮而陷入回憶中。`;
+
+    let state = {
+      answerMode: 'each', // 'each' | 'none' | 'only'
+      cellSize: 1.8 // 單位：公分 (cm)
+    };
+
+    // 載入範例課文
+    function loadSampleData() {
+      document.getElementById('wordInput').value = SAMPLE_DATA;
+      updateWordStats();
+      generateAll();
+    }
+
+    // 解析使用者輸入的語詞與解釋（支援自動過濾編號與造句）
+    function parseWordList() {
+      const raw = document.getElementById('wordInput').value;
+      const lines = raw.split('\n');
+      const items = [];
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+
+        // 自動跳過「造句」開頭的行
+        if (/^造句[\s:：]*/.test(trimmed)) continue;
+
+        // 移除開頭的數字編號（如 "1.", "1. ", "10、", "(1)" 等）
+        const cleaned = trimmed.replace(/^[\(（]?\d+[\)）\.、\s\t]+/, '');
+
+        // 支援全形冒號「：」、半形冒號「:」、或 Tab 分隔語詞與解釋
+        const match = cleaned.split(/[：:\t]/);
+        if (match.length >= 2) {
+          const word = match[0].trim().replace(/\s+/g, '');
+          const clue = match.slice(1).join('：').trim();
+          // 支援單字語詞（word.length >= 1）與多字詞
+          if (word.length >= 1 && clue.length > 0 && word !== '造句') {
+            items.push({ word, clue });
+          }
+        }
+      }
+      return items;
+    }
+
+    // 更新偵測到的語詞數量
+    function updateWordStats() {
+      const items = parseWordList();
+      const statsEl = document.getElementById('wordStats');
+      statsEl.innerHTML = `<span>已偵測：<strong class="text-[#0d7c86]">${items.length}</strong> 個有效語詞</span><span class="text-amber-700">支援單字與多字詞</span>`;
+    }
+
+    // 洗牌函數
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // 填字遊戲版面生成演算法（盡量交叉排列，單字或無法交叉者獨立排於側邊/下方）
+    function buildCrossword(wordItems) {
+      // 依字數由長到短排序，長詞優先放置較容易產生交叉
+      const sorted = shuffle(wordItems).sort((a, b) => b.word.length - a.word.length);
+      const gridSize = 25;
+      const grid = Array.from({ length: gridSize }, () => Array(gridSize).fill(null));
+      const placed = [];
+
+      function canPlace(word, r, c, dir) {
+        const dr = dir === 'down' ? 1 : 0;
+        const dc = dir === 'across' ? 1 : 0;
+        if (r < 0 || c < 0 || r + dr * (word.length - 1) >= gridSize || c + dc * (word.length - 1) >= gridSize) {
+          return -1;
+        }
+        // 檢查前後端不能相連其他字
+        const beforeR = r - dr, beforeC = c - dc;
+        if (beforeR >= 0 && beforeC >= 0 && grid[beforeR][beforeC]) return -1;
+        const afterR = r + dr * word.length, afterC = c + dc * word.length;
+        if (afterR < gridSize && afterC < gridSize && grid[afterR][afterC]) return -1;
+
+        let overlaps = 0;
+        for (let i = 0; i < word.length; i++) {
+          const cr = r + dr * i;
+          const cc = c + dc * i;
+          const existing = grid[cr][cc];
+          if (existing) {
+            if (existing !== word[i]) return -1;
+            overlaps++;
+          } else {
+            // 檢查垂直方向相鄰格不能無故貼合
+            const perp1R = cr + dc, perp1C = cc + dr;
+            const perp2R = cr - dc, perp2C = cc - dr;
+            if (perp1R >= 0 && perp1R < gridSize && perp1C >= 0 && perp1C < gridSize && grid[perp1R][perp1C]) return -1;
+            if (perp2R >= 0 && perp2R < gridSize && perp2C >= 0 && perp2C < gridSize && grid[perp2R][perp2C]) return -1;
+          }
+        }
+        return overlaps;
+      }
+
+      function placeWord(item, r, c, dir) {
+        const dr = dir === 'down' ? 1 : 0;
+        const dc = dir === 'across' ? 1 : 0;
+        for (let i = 0; i < item.word.length; i++) {
+          grid[r + dr * i][c + dc * i] = item.word[i];
+        }
+        placed.push({ ...item, row: r, col: c, dir });
+      }
+
+      // 放第一個詞在中間
+      if (sorted.length > 0) {
+        const first = sorted[0];
+        const startC = Math.floor((gridSize - first.word.length) / 2);
+        const startR = Math.floor(gridSize / 2);
+        placeWord(first, startR, startC, 'across');
+      }
+
+      // 嘗試交叉放置其餘詞彙
+      const unplaced = [];
+      for (let idx = 1; idx < sorted.length; idx++) {
+        const item = sorted[idx];
+        let best = null;
+
+        for (let r = 0; r < gridSize; r++) {
+          for (let c = 0; c < gridSize; c++) {
+            for (const dir of ['across', 'down']) {
+              const overlaps = canPlace(item.word, r, c, dir);
+              if (overlaps > 0) {
+                if (!best || overlaps > best.overlaps) {
+                  best = { r, c, dir, overlaps };
+                }
+              }
+            }
+          }
+        }
+
+        if (best) {
+          placeWord(item, best.r, best.c, best.dir);
+        } else {
+          unplaced.push(item);
+        }
+      }
+
+      // 無法交叉的詞彙（例如沒有共用字的語詞或單字詞），依實際格子大小自動計算每列可容納寬度，緊湊排列以有效利用 A4 空間
+      if (unplaced.length > 0) {
+        let minC = gridSize, maxR = 0;
+        placed.forEach(p => {
+          minC = Math.min(minC, p.col);
+          const endR = p.dir === 'down' ? p.row + p.word.length - 1 : p.row;
+          maxR = Math.max(maxR, endR);
+        });
+
+        // 依目前選擇的格子大小（cm），計算左欄約 15.6cm 寬度內可容納的最大格數
+        const maxColsFit = Math.max(6, Math.floor(15.6 / state.cellSize));
+        let curR = maxR + 2;
+        let curC = Math.max(1, minC);
+
+        for (const item of unplaced) {
+          // 若目前這列放不下，自動換到下一列
+          if (curC - minC + item.word.length > maxColsFit) {
+            curC = Math.max(1, minC);
+            curR += 2;
+          }
+          if (curR < gridSize && curC + item.word.length < gridSize) {
+            placeWord(item, curR, curC, 'across');
+            curC += item.word.length + 1;
+          }
+        }
+      }
+
+      // 裁切至最小邊界
+      let minR = gridSize, maxR = 0, minC = gridSize, maxC = 0;
+      placed.forEach(p => {
+        const endR = p.dir === 'down' ? p.row + p.word.length - 1 : p.row;
+        const endC = p.dir === 'across' ? p.col + p.word.length - 1 : p.col;
+        minR = Math.min(minR, p.row);
+        maxR = Math.max(maxR, endR);
+        minC = Math.min(minC, p.col);
+        maxC = Math.max(maxC, endC);
+      });
+
+      const rows = maxR - minR + 1;
+      const cols = maxC - minC + 1;
+      const trimmedGrid = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => grid[minR + r][minC + c])
+      );
+
+      // 調整座標並重新依由上到下、由左到右編號
+      const normalized = placed.map(p => ({
+        ...p,
+        row: p.row - minR,
+        col: p.col - minC
+      })).sort((a, b) => a.row - b.row || a.col - b.col);
+
+      const startMap = new Map();
+      let nextNum = 1;
+      normalized.forEach(p => {
+        const key = `${p.row},${p.col}`;
+        if (!startMap.has(key)) {
+          startMap.set(key, nextNum++);
+        }
+        p.num = startMap.get(key);
+      });
+
+      return { rows, cols, grid: trimmedGrid, placed: normalized, startMap };
+    }
+
+    // 渲染單張學習單（題目卷或解答卷）
+    function renderSheet(cw, isAnswerSheet) {
+      const title = document.getElementById('sheetTitle').value || '語詞解釋・填字遊戲';
+      const subtitle = document.getElementById('sheetSubtitle').value || '';
+      const showHeaderInfo = document.getElementById('optHeaderInfo').checked;
+      const showWordBank = document.getElementById('optWordBank').checked;
+      const hintFirst = document.getElementById('optHintFirst').checked;
+      const size = state.cellSize;
+
+      // 收集每個詞的第一個字位置（作為提示字）
+      const hintCells = new Set();
+      if (hintFirst && !isAnswerSheet) {
+        cw.placed.forEach(p => hintCells.add(`${p.row},${p.col}`));
+      }
+
+      // 收集語詞庫（將所有題目的語詞打散供學生挑選）
+      const bankWords = shuffle(cw.placed.map(p => p.word));
+
+      // 自動縮減「整列都是空白」的間隔列高度（縮為 0.45 倍格子大小），有效利用 A4 垂直空間
+      const rowHeights = Array.from({ length: cw.rows }, (_, r) => {
+        const hasChar = cw.grid[r].some(cell => cell !== null);
+        return hasChar ? `${size}cm` : `${(size * 0.45).toFixed(2)}cm`;
+      });
+
+      // 產生格子 HTML（使用公分 cm 為單位，確保列印尺寸精準）
+      let gridHtml = `<div class="inline-grid gap-0 mx-auto" style="grid-template-columns: repeat(${cw.cols}, ${size}cm); grid-template-rows: ${rowHeights.join(' ')};">`;
+      for (let r = 0; r < cw.rows; r++) {
+        for (let c = 0; c < cw.cols; c++) {
+          const ch = cw.grid[r][c];
+          if (!ch) {
+            gridHtml += `<div class="cw-cell-empty" style="width:${size}cm;height:${rowHeights[r]};"></div>`;
+          } else {
+            const key = `${r},${c}`;
+            const num = cw.startMap.get(key) || '';
+            const isHint = hintCells.has(key);
+            const val = isAnswerSheet ? ch : (isHint ? ch : '');
+            const readonlyAttr = (isAnswerSheet || isHint) ? 'readonly' : '';
+            const inputClass = isHint ? 'cw-input hint-char' : 'cw-input';
+            const fontSize = (size * 0.56).toFixed(2);
+
+            gridHtml += `
+              <div class="cw-cell" style="width:${size}cm;height:${size}cm;" data-answer="${ch}">
+                ${num ? `<span class="cw-num">${num}</span>` : ''}
+                <input
+                  type="text"
+                  maxlength="2"
+                  value="${val}"
+                  ${readonlyAttr}
+                  class="${inputClass}"
+                  style="font-size:${fontSize}cm;"
+                  data-row="${r}"
+                  data-col="${c}"
+                  aria-label="第 ${r + 1} 列第 ${c + 1} 欄"
+                />
+              </div>`;
+          }
+        }
+      }
+      gridHtml += `</div>`;
+
+      // 分類橫向與直向提示
+      const acrossClues = cw.placed.filter(p => p.dir === 'across').sort((a, b) => a.num - b.num);
+      const downClues = cw.placed.filter(p => p.dir === 'down').sort((a, b) => a.num - b.num);
+
+      const cluesHtml = `
+        <div class="space-y-4 text-[16px] leading-relaxed">
+          <div>
+            <h3 class="text-base font-bold text-[#0f2e36] mb-2 flex items-center gap-1.5">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#0d7c86]"></span>橫向提示（由左到右）
+            </h3>
+            <ul class="space-y-1.5 text-slate-800">
+              ${acrossClues.length
+                ? acrossClues.map(p => `<li><span class="font-bold text-[#0f2e36] mr-1">${p.num}.</span>${p.clue} <span class="text-[13px] text-slate-500">（${p.word.length}字）</span></li>`).join('')
+                : '<li class="text-slate-400">無</li>'}
+            </ul>
+          </div>
+          <div class="pt-3 border-t border-slate-200">
+            <h3 class="text-base font-bold text-[#0f2e36] mb-2 flex items-center gap-1.5">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#d94f21]"></span>直向提示（由上到下）
+            </h3>
+            <ul class="space-y-1.5 text-slate-800">
+              ${downClues.length
+                ? downClues.map(p => `<li><span class="font-bold text-[#0f2e36] mr-1">${p.num}.</span>${p.clue} <span class="text-[13px] text-slate-500">（${p.word.length}字）</span></li>`).join('')
+                : '<li class="text-slate-400">無</li>'}
+            </ul>
+          </div>
+        </div>`;
+
+      // 語詞庫區塊
+      const wordBankHtml = (!isAnswerSheet && showWordBank) ? `
+        <div class="mt-2.5 p-2 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50/70">
+          <div class="text-[11px] font-bold text-slate-700 mb-1.5">語詞庫（共 ${bankWords.length} 個語詞，請選擇填入格子）</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${bankWords.map(word => `<span class="inline-flex items-center justify-center px-2.5 py-0.5 bg-white border border-slate-400 rounded font-bold text-sm text-[#0f2e36] shadow-sm">${word}</span>`).join('')}
+          </div>
+        </div>` : '';
+
+      // 線上互動檢查按鈕（列印時隱藏）
+      const interactiveBtns = !isAnswerSheet ? `
+        <div class="no-print mt-2 flex flex-wrap items-center justify-center gap-2">
+          <button onclick="checkAnswers(this)" class="bg-[#0d7c86] hover:bg-[#0b6870] text-white text-xs font-bold px-4 py-1.5 rounded-lg shadow transition">
+            檢查答案
+          </button>
+          <button onclick="clearAnswers(this)" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold px-4 py-1.5 rounded-lg transition">
+            清除重填
+          </button>
+          <span class="check-result text-xs font-bold"></span>
+        </div>` : '';
+
+      return `
+        <article class="sheet rounded-xl border border-[#e6dfd1]">
+          <div class="flex flex-wrap items-end justify-between gap-2 pb-1.5 border-b-2 border-[#0f2e36]">
+            <div>
+              <h2 class="text-lg font-black text-[#0f2e36] tracking-wide">${title} ${isAnswerSheet ? '<span class="text-[#d94f21]">（解答卷）</span>' : ''}</h2>
+              ${subtitle ? `<p class="text-[11px] text-slate-500">${subtitle}</p>` : ''}
+            </div>
+            ${showHeaderInfo && !isAnswerSheet ? `
+              <div class="text-xs text-slate-700 flex flex-wrap items-end gap-4">
+                <span>日期：<span class="inline-block w-24"></span></span>
+                <span>姓名：<span class="inline-block w-44"></span></span>
+              </div>` : ''}
+          </div>
+
+          <div class="mt-2 mb-2 bg-[#fbf4e4] border-l-4 border-[#d94f21] px-2.5 py-1 text-[11px] text-slate-700 rounded-r">
+            ${isAnswerSheet
+              ? '本頁為老師批改與對答案專用的解答卷。'
+              : '玩法：看右邊的提示，把<strong>語詞的每個字</strong>填進左邊方格裡。橫的由左到右，直的由上到下，交叉的格子兩邊都要通！'}
+          </div>
+
+          <div class="flex-1 flex flex-row gap-4 items-start min-h-0">
+            <div class="flex-1 min-w-0 flex flex-col justify-between h-full">
+              <div class="text-center py-0.5">
+                ${gridHtml}
+              </div>
+              <div>
+                ${interactiveBtns}
+                ${wordBankHtml}
+              </div>
+            </div>
+            <div class="w-[41%] flex-shrink-0 pl-4 border-l border-slate-200">
+              ${cluesHtml}
+            </div>
+          </div>
+        </article>`;
+    }
+
+    // 檢查使用者填入的答案
+    function checkAnswers(btn) {
+      const sheet = btn.closest('.sheet');
+      const cells = sheet.querySelectorAll('.cw-cell');
+      let total = 0, correct = 0;
+
+      cells.forEach(cell => {
+        const input = cell.querySelector('input');
+        const expected = cell.getAttribute('data-answer');
+        const userVal = input.value.trim();
+        cell.classList.remove('correct', 'wrong');
+        total++;
+        if (userVal === expected) {
+          cell.classList.add('correct');
+          correct++;
+        } else {
+          cell.classList.add('wrong');
+        }
+      });
+
+      const resultEl = sheet.querySelector('.check-result');
+      if (correct === total) {
+        resultEl.textContent = `太棒了！全部答對！（${correct} / ${total} 字）`;
+        resultEl.className = 'check-result text-sm font-bold text-green-700';
+      } else {
+        resultEl.textContent = `已答對 ${correct} / ${total} 字，紅色格子再試試看喔！`;
+        resultEl.className = 'check-result text-sm font-bold text-red-600';
+      }
+    }
+
+    // 清除使用者填寫（保留提示字）
+    function clearAnswers(btn) {
+      const sheet = btn.closest('.sheet');
+      sheet.querySelectorAll('.cw-cell').forEach(cell => {
+        cell.classList.remove('correct', 'wrong');
+        const input = cell.querySelector('input');
+        if (!input.hasAttribute('readonly')) {
+          input.value = '';
+        }
+      });
+      const resultEl = sheet.querySelector('.check-result');
+      if (resultEl) resultEl.textContent = '';
+    }
+
+    // 產生全部頁面
+    function generateAll() {
+      const items = parseWordList();
+      const output = document.getElementById('outputArea');
+      const statusText = document.getElementById('statusText');
+
+      if (items.length === 0) {
+        output.innerHTML = `<div class="bg-white rounded-xl p-10 text-center text-slate-500 border border-slate-200">請在左側貼上至少一個「語詞：解釋」。</div>`;
+        statusText.textContent = '尚未偵測到有效語詞';
+        return;
+      }
+
+      const cw = buildCrossword(items);
+      let html = '';
+      if (state.answerMode === 'each') {
+        html += renderSheet(cw, false);
+        html += renderSheet(cw, true);
+      } else if (state.answerMode === 'none') {
+        html += renderSheet(cw, false);
+      } else {
+        html += renderSheet(cw, true);
+      }
+
+      output.innerHTML = html;
+      statusText.textContent = `已產生：${cw.placed.length} 個語詞（版面 ${cw.cols} × ${cw.rows} 格）`;
+    }
+
+    // 綁定事件
+    document.getElementById('wordInput').addEventListener('input', updateWordStats);
+
+    document.querySelectorAll('.ans-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ans-btn').forEach(b => {
+          b.className = 'ans-btn bg-white text-slate-700 text-xs font-bold py-2 rounded border border-slate-300';
+        });
+        btn.className = 'ans-btn bg-[#0d7c86] text-white text-xs font-bold py-2 rounded border border-[#0d7c86]';
+        state.answerMode = btn.dataset.ans;
+        generateAll();
+      });
+    });
+
+    document.querySelectorAll('.size-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.size-btn').forEach(b => {
+          b.className = 'size-btn bg-white text-slate-700 text-xs font-bold py-2 rounded border border-slate-300';
+        });
+        btn.className = 'size-btn bg-[#0d7c86] text-white text-xs font-bold py-2 rounded border border-[#0d7c86]';
+        state.cellSize = parseFloat(btn.dataset.size);
+        generateAll();
+      });
+    });
+
+    ['optWordBank', 'optHintFirst', 'optHeaderInfo', 'sheetTitle', 'sheetSubtitle'].forEach(id => {
+      document.getElementById(id).addEventListener('change', generateAll);
+    });
+
+    // 初始化載入範例課文
+    window.onload = function () {
+      loadSampleData();
+    };
+  </script>
+</body>
+</html>
