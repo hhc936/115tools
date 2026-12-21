@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>家鄉文化大冒險 - 國小社會4上期末複習遊戲</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts：芫荽字體 (Iansui) -->
+    <link href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" rel="stylesheet">
+    <!-- 載入 Tone.js 用於產生音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        html {
+            font-size: 20px;
+        }
+        body {
+            font-family: 'Iansui', sans-serif;
+            line-height: 1.6;
+            background: radial-gradient(circle at top left, #2e1065 0%, #1e1b4b 45%, #0f172a 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #1e293b;
+        }
+        /* 奇幻星空點綴 */
+        .stars-bg {
+            background-image:
+                radial-gradient(2px 2px at 20px 30px, #fef08a, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 80px 120px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(1.5px 1.5px at 150px 60px, #bae6fd, rgba(0,0,0,0)),
+                radial-gradient(2.5px 2.5px at 220px 180px, #f5d0fe, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 260px 260px;
+        }
+        /* 羊皮紙奇幻卡片 */
+        .fantasy-card {
+            background: linear-gradient(180deg, #fffdf5 0%, #fef9e7 100%);
+            border: 3px solid #d97706;
+            box-shadow: 0 0 25px rgba(251, 191, 36, 0.2), 0 14px 35px -10px rgba(0, 0, 0, 0.45);
+        }
+        /* 按鈕立體與魔法發光 */
+        .game-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+        }
+        .game-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+        }
+        .avatar-btn.selected {
+            border-color: #d97706;
+            background-color: #fef3c7;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+            transform: scale(1.06);
+        }
+        /* 進場動畫 */
+        @keyframes popIn {
+            0% { transform: scale(0.92); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 選項震動動畫（答錯時） */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.3s ease-in-out;
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fef3c7;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d97706;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="stars-bg flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- 主容器 -->
+    <div id="app" class="w-full max-w-5xl">
+
+        <!-- 頂部狀態列 (遊戲中顯示) -->
+        <div id="hud" class="hidden mb-4 bg-indigo-950/90 backdrop-blur-sm rounded-2xl p-3 sm:p-4 shadow-lg border-2 border-amber-400/70 flex flex-wrap items-center justify-between gap-2 text-amber-50">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="goHome()" class="bg-indigo-800 hover:bg-indigo-700 text-amber-200 px-3 py-1.5 rounded-xl text-sm font-bold transition flex items-center gap-1 border border-amber-400/40" title="回首頁">
+                    <span>🏰</span> <span class="hidden sm:inline">公會</span>
+                </button>
+                <div class="flex items-center gap-2 bg-indigo-900/80 px-3 py-1 rounded-xl border border-indigo-700">
+                    <span id="hud-avatar" class="text-xl">🐻</span>
+                    <span id="hud-nickname" class="font-bold text-amber-200 text-sm sm:text-base">勇者</span>
+                </div>
+                <div class="text-xs sm:text-sm font-bold text-indigo-200 hidden md:block">
+                    副本：<span id="hud-mode" class="text-amber-300">綜合試煉</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-4">
+                <div class="flex items-center gap-1 bg-amber-900/60 px-3 py-1 rounded-full border border-amber-400/50">
+                    <span class="text-base sm:text-lg">✨</span>
+                    <span id="hud-score" class="font-black text-amber-300 text-base sm:text-lg">0</span>
+                </div>
+                <div class="flex items-center gap-1 bg-rose-900/60 px-3 py-1 rounded-full border border-rose-400/50">
+                    <span class="text-base sm:text-lg">🔥</span>
+                    <span id="hud-streak" class="font-black text-rose-300 text-base sm:text-lg">0</span>
+                </div>
+                <div class="text-xs sm:text-sm font-bold text-indigo-100 bg-indigo-800 px-3 py-1 rounded-full border border-indigo-600">
+                    <span id="hud-progress">1/10</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 進度條 (遊戲中顯示) -->
+        <div id="progress-container" class="hidden w-full bg-indigo-950/80 border border-amber-500/40 h-3.5 rounded-full mb-4 overflow-hidden shadow-inner">
+            <div id="progress-bar" class="bg-gradient-to-r from-amber-400 via-fuchsia-400 to-emerald-400 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- 畫面 1：首頁 / 選單 -->
+        <div id="screen-home" class="fantasy-card rounded-3xl p-5 sm:p-8 text-center animate-pop">
+            <div class="inline-block bg-indigo-900 text-amber-300 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold mb-3 border border-amber-400 shadow">
+                ✨ 國小社會 4上｜第07回＋第08回 奇幻總複習 ✨
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-black text-indigo-950 tracking-tight mb-2">
+                🏰 家鄉文化大冒險 🌈
+            </h1>
+            <p class="text-slate-700 text-sm sm:text-base mb-5 max-w-xl mx-auto leading-relaxed">
+                歡迎來到知識王國！選擇你的英雄角色、寫下冒險者暱稱，挑戰兩份期末隨堂卷的全部關卡，登上英雄排行榜！
+            </p>
+
+            <!-- 角色與暱稱設定區 -->
+            <div class="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 mb-5 max-w-4xl mx-auto">
+                <div class="text-sm sm:text-base font-bold text-amber-900 mb-3">① 選擇你的神奇怪獸（10款任選）</div>
+                <div id="avatar-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 mb-4">
+                    <!-- 由 JavaScript 動態產生，支援本地圖片與 Emoji 自動切換 -->
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-2">
+                    <label for="player-nickname" class="text-sm font-bold text-amber-900 whitespace-nowrap">② 冒險者暱稱：</label>
+                    <input id="player-nickname" type="text" maxlength="10" placeholder="例如：四年一班小明"
+                        class="w-full sm:w-56 px-4 py-2 rounded-xl border-2 border-amber-300 bg-white text-slate-800 font-bold focus:outline-none focus:border-indigo-500 text-center sm:text-left">
+                </div>
+            </div>
+
+            <!-- 功能按鈕列：音效 & 排行榜 -->
+            <div class="flex flex-wrap justify-center gap-3 mb-5">
+                <button id="sound-toggle" onclick="toggleSound()" class="flex items-center gap-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-900 px-4 py-2 rounded-full text-sm font-bold border border-indigo-300 transition">
+                    <span id="sound-icon">🔊</span> <span id="sound-text">魔法音效：開啟</span>
+                </button>
+                <button onclick="openLeaderboard()" class="flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-indigo-950 px-4 py-2 rounded-full text-sm font-bold border-2 border-amber-600 shadow transition">
+                    <span>🏆</span> <span>英雄排行榜</span>
+                </button>
+            </div>
+
+            <!-- 遊戲模式選擇 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
+                <button onclick="startGame('all')" class="game-btn bg-gradient-to-b from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white rounded-2xl p-4 text-left flex items-center gap-3 border-2 border-amber-300">
+                    <div class="text-3xl bg-white/20 p-2.5 rounded-xl">⚔️</div>
+                    <div>
+                        <div class="text-lg sm:text-xl font-black">綜合魔法試煉</div>
+                        <div class="text-amber-50 text-xs sm:text-sm font-medium">隨機挑戰 15 題（三種題型）</div>
+                    </div>
+                </button>
+
+                <button onclick="startGame('all_full')" class="game-btn bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 text-white rounded-2xl p-4 text-left flex items-center gap-3 border-2 border-rose-300">
+                    <div class="text-3xl bg-white/20 p-2.5 rounded-xl">🐉</div>
+                    <div>
+                        <div class="text-lg sm:text-xl font-black">終極全題庫副本</div>
+                        <div class="text-rose-50 text-xs sm:text-sm font-medium">挑戰兩張考卷全部 34 題</div>
+                    </div>
+                </button>
+
+                <button onclick="startGame('tf')" class="game-btn bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white rounded-2xl p-4 text-left flex items-center gap-3 border-2 border-emerald-300">
+                    <div class="text-3xl bg-white/20 p-2.5 rounded-xl">🔮</div>
+                    <div>
+                        <div class="text-lg sm:text-xl font-black">真偽水晶球</div>
+                        <div class="text-emerald-50 text-xs sm:text-sm font-medium">專攻是非題（共 16 題）</div>
+                    </div>
+                </button>
+
+                <button onclick="startGame('mc')" class="game-btn bg-gradient-to-b from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white rounded-2xl p-4 text-left flex items-center gap-3 border-2 border-indigo-300">
+                    <div class="text-3xl bg-white/20 p-2.5 rounded-xl">📜</div>
+                    <div>
+                        <div class="text-lg sm:text-xl font-black">智慧卷軸考驗</div>
+                        <div class="text-indigo-50 text-xs sm:text-sm font-medium">專攻選擇題（共 16 題）</div>
+                    </div>
+                </button>
+            </div>
+
+            <button onclick="startGame('check')" class="game-btn w-full bg-gradient-to-b from-purple-600 to-purple-700 hover:from-purple-500 hover:to-purple-600 text-white rounded-2xl p-3.5 text-center flex items-center justify-center gap-2 border-2 border-purple-300">
+                <span class="text-2xl">🌈</span>
+                <span class="text-base sm:text-lg font-black">彩虹橋傳說 ＆ 人生階段節日（複選封印）</span>
+            </button>
+        </div>
+
+        <!-- 畫面 2：答題區 -->
+        <div id="screen-quiz" class="hidden fantasy-card rounded-3xl p-5 sm:p-8 animate-pop">
+            <!-- 題型標籤與來源 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2">
+                    <span id="q-type-badge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">是非題</span>
+                    <span id="q-source-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">第07回</span>
+                </div>
+                <div id="q-hint-tag" class="text-xs font-bold text-purple-700 bg-purple-100 px-2.5 py-1 rounded-lg border border-purple-300 hidden">
+                    複選封印：請勾選所有正確項目
+                </div>
+            </div>
+
+            <!-- 題目文字 -->
+            <h2 id="q-text" class="text-2xl sm:text-[1.45rem] font-bold text-indigo-950 leading-[1.65] mb-6">
+                題目載入中...
+            </h2>
+
+            <!-- 選項容器 -->
+            <div id="options-container" class="mb-6"></div>
+
+            <!-- 勾選題送出按鈕 -->
+            <button id="check-submit-btn" onclick="submitCheckQuestion()" class="hidden game-btn w-full bg-gradient-to-b from-purple-600 to-purple-700 hover:from-purple-500 hover:to-purple-600 text-white font-black text-lg py-3.5 rounded-2xl mb-4 border-2 border-purple-300">
+                發動封印・送出答案！
+            </button>
+
+            <!-- 即時解析回饋區 -->
+            <div id="feedback-box" class="hidden rounded-2xl p-4 sm:p-5 mb-5 border-2 transition-all">
+                <div class="flex items-start gap-3">
+                    <div id="feedback-icon" class="text-3xl leading-none">🎉</div>
+                    <div class="flex-1">
+                        <div id="feedback-title" class="text-lg font-black mb-1">答對了！太棒了！</div>
+                        <p id="feedback-desc" class="text-sm sm:text-base leading-relaxed font-medium"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 下一題按鈕 -->
+            <button id="next-btn" onclick="nextQuestion()" class="hidden game-btn w-full bg-gradient-to-b from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-black text-lg py-3.5 rounded-2xl flex items-center justify-center gap-2 border-2 border-amber-300">
+                <span>繼續前進</span> <span>➡️</span>
+            </button>
+        </div>
+
+        <!-- 畫面 3：結算畫面 -->
+        <div id="screen-result" class="hidden fantasy-card rounded-3xl p-6 sm:p-10 text-center animate-pop">
+            <div id="result-emoji" class="text-6xl mb-2">🏆</div>
+            <div class="inline-flex items-center gap-2 bg-indigo-900 text-amber-300 px-4 py-1 rounded-full text-sm font-bold mb-2">
+                <span id="res-avatar">🐻</span>
+                <span id="res-nickname">勇者</span>
+            </div>
+            <h2 id="result-title" class="text-3xl font-black text-indigo-950 mb-2">試煉完成！</h2>
+            <p id="result-subtitle" class="text-slate-700 text-base sm:text-lg mb-5">你的戰績已記入英雄排行榜！</p>
+
+            <!-- 分數面板 -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-6 max-w-md mx-auto">
+                <div class="bg-amber-100 rounded-2xl p-3 border-2 border-amber-400">
+                    <div class="text-xs font-bold text-amber-800 mb-1">魔法積分</div>
+                    <div id="res-score" class="text-2xl sm:text-3xl font-black text-amber-700">0</div>
+                </div>
+                <div class="bg-emerald-100 rounded-2xl p-3 border-2 border-emerald-400">
+                    <div class="text-xs font-bold text-emerald-800 mb-1">答對題數</div>
+                    <div id="res-correct" class="text-2xl sm:text-3xl font-black text-emerald-700">0/0</div>
+                </div>
+                <div class="bg-rose-100 rounded-2xl p-3 border-2 border-rose-400">
+                    <div class="text-xs font-bold text-rose-800 mb-1">最高連勝</div>
+                    <div id="res-streak" class="text-2xl sm:text-3xl font-black text-rose-600">0</div>
+                </div>
+            </div>
+
+            <!-- 錯題回顧區 -->
+            <div id="wrong-review-section" class="hidden text-left bg-amber-50 rounded-2xl p-4 sm:p-5 border-2 border-amber-300 mb-6 max-h-60 overflow-y-auto">
+                <h3 class="font-black text-indigo-950 mb-3 flex items-center gap-2">
+                    <span>📖</span> 魔法修煉筆記（複習錯題）
+                </h3>
+                <div id="wrong-list" class="space-y-3"></div>
+            </div>
+
+            <!-- 按鈕列 -->
+            <div class="flex flex-wrap gap-3 justify-center">
+                <button onclick="openLeaderboard()" class="game-btn bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-indigo-950 font-black py-3 px-5 rounded-2xl flex items-center justify-center gap-2 border-2 border-amber-600">
+                    <span>🏆</span> 查看排行榜
+                </button>
+                <button id="retry-wrong-btn" onclick="retryWrongQuestions()" class="hidden game-btn bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 text-white font-black py-3 px-5 rounded-2xl flex items-center justify-center gap-2 border-2 border-rose-300">
+                    <span>🔁</span> 複習錯題
+                </button>
+                <button onclick="restartCurrentMode()" class="game-btn bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-black py-3 px-5 rounded-2xl flex items-center justify-center gap-2 border-2 border-emerald-300">
+                    <span>🔄</span> 再挑戰一次
+                </button>
+                <button onclick="goHome()" class="game-btn bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-black py-3 px-5 rounded-2xl flex items-center justify-center gap-2 border-2 border-indigo-300">
+                    <span>🏰</span> 回冒險公會
+                </button>
+            </div>
+        </div>
+
+        <!-- 畫面 4：排行榜視窗 (Modal) -->
+        <div id="modal-leaderboard" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="fantasy-card w-full max-w-lg rounded-3xl p-5 sm:p-6 animate-pop relative max-h-[85vh] flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-2xl font-black text-indigo-950 flex items-center gap-2">
+                        <span>🏆</span> 知識王國英雄榜
+                    </h2>
+                    <button onclick="closeLeaderboard()" class="bg-amber-200 hover:bg-amber-300 text-indigo-950 w-9 h-9 rounded-full font-black text-lg transition">✕</button>
+                </div>
+                <div id="leaderboard-list" class="overflow-y-auto space-y-2 pr-1 flex-1">
+                    <div class="text-center text-slate-500 py-6">載入排行榜中...</div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-amber-300 flex justify-end">
+                    <button onclick="closeLeaderboard()" class="game-btn bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-6 py-2 rounded-xl">
+                        關閉
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Firebase 雲端排行榜模組 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let localScoresFallback = [];
+
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') return;
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+            } catch (err) {
+                console.warn("Firebase 初始化略過，改用記憶體排行榜:", err);
+            }
+        }
+        initFirebase();
+
+        // 暴露給一般 script 儲存成績
+        window.saveScoreToLeaderboard = async (record) => {
+            localScoresFallback.push(record);
+            if (!db || !currentUser) return;
+            try {
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                await addDoc(colRef, record);
+            } catch (err) {
+                console.warn("儲存成績失敗:", err);
+            }
+        };
+
+        // 暴露給一般 script 讀取排行榜
+        window.fetchLeaderboard = async () => {
+            let records = [];
+            if (db && currentUser) {
+                try {
+                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+                    const snap = await getDocs(colRef);
+                    snap.forEach(doc => records.push(doc.data()));
+                } catch (err) {
+                    console.warn("讀取排行榜失敗:", err);
+                    records = [...localScoresFallback];
+                }
+            } else {
+                records = [...localScoresFallback];
+            }
+            // 在前端排序（分數高→低，同分則最高連勝高→低）
+            records.sort((a, b) => (b.score - a.score) || (b.maxStreak - a.maxStreak));
+            return records.slice(0, 15);
+        };
+    </script>
+
+    <script>
+        // ==========================================
+        // 1. 完整題庫 (整合第07回與第08回全部題目)
+        // ==========================================
+        const QUESTION_BANK = [
+            // --- 第07回 是非題 (8題) ---
+            {
+                id: '07-tf-1', source: '第07回', type: 'tf',
+                question: '老街是各種貨物交易的地方，店鋪通常在道路兩旁，店面朝向街道。',
+                answer: true,
+                explanation: '沒錯！老街是早期的商業聚落，店鋪通常沿著道路兩旁興建，方便顧客逛街購物。'
+            },
+            {
+                id: '07-tf-2', source: '第07回', type: 'tf',
+                question: '家鄉居民的傳統生活作息主要依據月亮的升起與落下，夜晚是主要的工作時間，白天則是休息時間。',
+                answer: false,
+                explanation: '錯誤！傳統社會是「日出而作，日落而息」，主要依據太陽的升起與落下，白天工作、晚上休息。'
+            },
+            {
+                id: '07-tf-3', source: '第07回', type: 'tf',
+                question: '卑南族人為了傳承狩獵技巧，會舉行大獵祭，由長老帶領部落男子進行狩獵考驗。',
+                answer: true,
+                explanation: '正確！大獵祭是卑南族非常重要的傳統祭典，具有傳承狩獵技巧與成人禮的意義。'
+            },
+            {
+                id: '07-tf-4', source: '第07回', type: 'tf',
+                question: '媽祖是臺灣常見的神明之一，又可稱為「瑤池金母」。',
+                answer: false,
+                explanation: '錯誤！媽祖又稱為「天上聖母」，不是瑤池金母喔！'
+            },
+            {
+                id: '07-tf-5', source: '第07回', type: 'tf',
+                question: '原住民族與漢人的傳統祭典或節慶，多含有感謝天地、敬神祭祖、家人團圓等意義。',
+                answer: true,
+                explanation: '答對了！雖然儀式和供品不同，但背後感謝自然、敬神祭祖與團圓的心意是相通的。'
+            },
+            {
+                id: '07-tf-6', source: '第07回', type: 'tf',
+                question: '原住民族的傳統信仰有祖靈、天上聖母與福德正神。',
+                answer: false,
+                explanation: '錯誤！原住民族的傳統信仰主要是「祖靈」；天上聖母（媽祖）和福德正神（土地公）則是漢人的傳統信仰。'
+            },
+            {
+                id: '07-tf-7', source: '第07回', type: 'tf',
+                question: '到了現代，所有的老街都逐漸沒落，轉變為寧靜的住宅區，原始風貌已被高樓大廈取代。',
+                answer: false,
+                explanation: '錯誤！許多老街經過社區營造與保存，轉型成充滿特色的觀光景點，保留了珍貴的歷史建築。'
+            },
+            {
+                id: '07-tf-8', source: '第07回', type: 'tf',
+                question: '陽曆與星期制將工作日與休息日區別開來，作為現代人生活作息的主要依據。',
+                answer: true,
+                explanation: '正確！現代生活主要使用陽曆和星期制，讓大家能清楚區分上班上學日與放假日。'
+            },
+
+            // --- 第08回 是非題 (8題) ---
+            {
+                id: '08-tf-1', source: '第08回', type: 'tf',
+                question: '為了表達對神明的敬意，所以在祭拜神明時，應該多燒一些香，神明才能收到我們的誠意。',
+                answer: false,
+                explanation: '錯誤！心誠則靈，現代為了響應環保減少空氣汙染，可以用雙手合掌或減少燒香來表達敬意。'
+            },
+            {
+                id: '08-tf-2', source: '第08回', type: 'tf',
+                question: '布農族的先人把行事曆刻畫在木板上，作為農耕、狩獵和祭典等生活的依據。',
+                answer: true,
+                explanation: '正確！這就是著名的「布農族畫曆」，用來記錄一年四季的重要農事與祭典時間。'
+            },
+            {
+                id: '08-tf-3', source: '第08回', type: 'tf',
+                question: '騎樓是老街擺放與陳列各種貨物，提供顧客自由選購的地方。',
+                answer: false,
+                explanation: '錯誤！騎樓是供行人遮風避雨、通行的空間，若堆放貨物會影響行人安全。'
+            },
+            {
+                id: '08-tf-4', source: '第08回', type: 'tf',
+                question: '我們可以透過教師節活動來表達對老師的心意，感謝他們平日細心的教導。',
+                answer: true,
+                explanation: '沒錯！教師節（9月28日）是為了感謝老師的辛勞而設立的節日。'
+            },
+            {
+                id: '08-tf-5', source: '第08回', type: 'tf',
+                question: '家鄉的廟宇不但是當地的信仰中心，廟前廣場也是大家聚會的地方，居民更可以透過廟會活動聯絡感情。',
+                answer: true,
+                explanation: '正確！傳統廟宇在地方上同時具備信仰、社交與休閒聚會等多重功能。'
+            },
+            {
+                id: '08-tf-6', source: '第08回', type: 'tf',
+                question: '中秋節是與家人團圓的日子，吃圓圓的月餅也有團圓的意思。',
+                answer: true,
+                explanation: '答對了！中秋節大家會賞月、吃月餅和柚子，象徵全家團圓美滿。'
+            },
+            {
+                id: '08-tf-7', source: '第08回', type: 'tf',
+                question: '太魯閣族的感恩祭，通常選在春季舉行，祈求作物豐收和族人平安。',
+                answer: false,
+                explanation: '錯誤！太魯閣族的感恩祭通常在作物收成後舉行（多在秋季），用來感謝祖靈庇佑豐收。'
+            },
+            {
+                id: '08-tf-8', source: '第08回', type: 'tf',
+                question: '現代人配合生活需要，改用農民曆安排活動，順應自然的規律與變化。',
+                answer: false,
+                explanation: '錯誤！現代人主要使用「陽曆與星期制」來安排生活與工作日；農民曆則多用於傳統節慶與農事參考。'
+            },
+
+            // --- 第07回 選擇題 (8題) ---
+            {
+                id: '07-mc-1', source: '第07回', type: 'mc',
+                question: '中元節時，會舉辦下列哪一項習俗活動？',
+                options: ['圍爐', '賞月', '賞花燈', '放水燈'],
+                answer: 3,
+                explanation: '中元節有普渡與放水燈的習俗；圍爐是除夕，賞月是中秋節，賞花燈是元宵節。'
+            },
+            {
+                id: '07-mc-2', source: '第07回', type: 'mc',
+                question: '政府實施下列哪一項制度後，人民有更多的時間可以安排休閒活動，讓生活的內容更加豐富？',
+                options: ['全民健保', '義務教育', '出門戴口罩', '週休二日'],
+                answer: 3,
+                explanation: '實施「週休二日」後，每週有兩天完整的休息時間，大幅增加了休閒與旅遊的機會。'
+            },
+            {
+                id: '07-mc-3', source: '第07回', type: 'mc',
+                question: '下列哪一個節日是受到外來文化影響而出現在家鄉社會？',
+                options: ['潑水節', '端午節', '中秋節', '春節'],
+                answer: 0,
+                explanation: '潑水節是東南亞（如泰國、緬甸等）的傳統節日，隨著新住民移居臺灣而融入家鄉文化。'
+            },
+            {
+                id: '07-mc-4', source: '第07回', type: 'mc',
+                question: '下列關於除夕與春節的敘述，何者「錯誤」？',
+                options: ['與家人團圓', '到先人墓地掃墓', '到親友家拜年', '到寺廟祈福'],
+                answer: 1,
+                explanation: '「到先人墓地掃墓」是清明節的習俗，不是除夕與春節喔！'
+            },
+            {
+                id: '07-mc-5', source: '第07回', type: 'mc',
+                question: '雅美族（達悟族）人規範捕撈、食用飛魚的時間，具有下列哪一項意義？',
+                options: ['鼓勵捕撈飛魚', '禁止捕撈飛魚', '避免過度捕撈飛魚', '只能食用飛魚'],
+                answer: 2,
+                explanation: '達悟族的飛魚季禁忌與規範，能讓海洋資源生生不息，避免過度捕撈。'
+            },
+            {
+                id: '07-mc-6', source: '第07回', type: 'mc',
+                question: '開國紀念日（1月1日）通常會舉辦下列哪一項活動？',
+                options: ['祭拜祖先', '升旗典禮', '神明繞境', '追思禮拜'],
+                answer: 1,
+                explanation: '開國紀念日（元旦）與國慶日一樣，政府與各地都會舉辦隆重的升旗典禮。'
+            },
+            {
+                id: '07-mc-7', source: '第07回', type: 'mc',
+                question: '泰雅族的傳說告訴族人應該遵守祖先的訓誡，才能在死後與祖靈相聚。請問在傳說中，族人死後如何與祖靈相聚？',
+                options: ['通過彩虹橋', '通過琉璃橋', '通過奈何橋', '通過彩色橋'],
+                answer: 0,
+                explanation: '在泰雅族的傳說中，遵守祖訓的族人過世後，可以通過「彩虹橋」與祖靈相聚。'
+            },
+            {
+                id: '07-mc-8', source: '第07回', type: 'mc',
+                question: '下列哪一座廟宇在臺灣隨處可見，裡面供奉的神明會守護村莊、保佑作物豐收，與居民關係密切？',
+                options: ['媽祖廟', '天后宮', '土地公廟', '觀音廟'],
+                answer: 2,
+                explanation: '土地公（福德正神）是守護村莊、農田與平安的神明，因此土地公廟在臺灣隨處可見。'
+            },
+
+            // --- 第08回 選擇題 (8題) ---
+            {
+                id: '08-mc-1', source: '第08回', type: 'mc',
+                question: '漢人的傳統信仰中，媽祖是常見的神明，祂也有什麼稱號？',
+                options: ['瑤池金母', '天上聖母', '福德正神', '關聖帝君'],
+                answer: 1,
+                explanation: '媽祖又稱為「天上聖母」；福德正神是土地公，關聖帝君是關公。'
+            },
+            {
+                id: '08-mc-2', source: '第08回', type: 'mc',
+                question: '每年的國慶日（10月10日），通常會有下列哪一項慶祝活動？',
+                options: ['放鞭炮', '放水燈', '放煙火', '放風箏'],
+                answer: 2,
+                explanation: '每年的國慶日通常會施放璀璨的國慶煙火來慶祝國家生日。'
+            },
+            {
+                id: '08-mc-3', source: '第08回', type: 'mc',
+                question: '下列哪一個節日提醒在不同人生階段的我們，了解自己的重要性與責任？',
+                options: ['教師節', '勞動節', '兒童節', '警察節'],
+                answer: 2,
+                explanation: '兒童節、青年節、父親節、母親節等，都是屬於提醒人生不同階段角色的節日。'
+            },
+            {
+                id: '08-mc-4', source: '第08回', type: 'mc',
+                question: '在家鄉居民的傳統生活中，他們會配合下列何者的變化，進行農耕、捕撈、狩獵、祭典及節慶等活動？',
+                options: ['季節', '心情', '命令', '財產'],
+                answer: 0,
+                explanation: '傳統生活順應自然，配合「季節」的變化來安排農耕、捕撈、狩獵與祭典。'
+            },
+            {
+                id: '08-mc-5', source: '第08回', type: 'mc',
+                question: '下列哪一項原住民族祭典的意涵與漢人祭祖相似，只是供品、場所、祭拜方式不同？',
+                options: ['播種祭', '飛魚祭', '大獵祭', '祖靈祭'],
+                answer: 3,
+                explanation: '「祖靈祭」是祭拜祖先、感謝祖靈庇佑的祭典，與漢人的祭祖意涵最相似。'
+            },
+            {
+                id: '08-mc-6', source: '第08回', type: 'mc',
+                question: '燒香可以表達對神明的敬意，現代為了響應環保，我們也可以用哪種方式取代？',
+                options: ['焚燒紙錢', '點燃環香', '點亮蠟燭', '雙手合掌'],
+                answer: 3,
+                explanation: '「雙手合掌」（以心香代焚香）既能表達虔誠敬意，又能減少空氣汙染，最環保！'
+            },
+            {
+                id: '08-mc-7', source: '第08回', type: 'mc',
+                question: '下列哪一個老街保留了許多早期閩南式建築，吸引許多觀光客前往？',
+                options: ['鹿港老街', '印尼街', '南屯老街', '三峽老街'],
+                answer: 0,
+                explanation: '彰化鹿港老街保留了非常完整且珍貴的早期閩南式建築與街道風貌。'
+            },
+            {
+                id: '08-mc-8', source: '第08回', type: 'mc',
+                question: '下列關於現代生活型態的敘述，何者正確？',
+                options: ['生活作息都依據自然變化安排', '可以依照個人需求安排生活', '生活作息需要按照農民曆的規定', '要配合季節變化安排消費及娛樂等活動'],
+                answer: 1,
+                explanation: '現代社會生活便利且多元，大家可以依照個人的需求與工作時間彈性安排生活與休閒。'
+            },
+
+            // --- 第07回 勾選題 (1題複選) ---
+            {
+                id: '07-ck-1', source: '第07回', type: 'check',
+                question: '下列哪些是屬於「人生不同階段的節日」？（請勾選所有正確選項）',
+                options: ['兒童節', '父親節', '教師節', '勞動節', '青年節'],
+                answer: [0, 1, 4], // 兒童節、父親節、青年節
+                explanation: '屬於人生不同階段的節日是「兒童節、青年節、父親節」（以及母親節、重陽節）；教師節和勞動節則屬於職業類別的節日喔！'
+            },
+
+            // --- 第08回 勾選題 (1題複選) ---
+            {
+                id: '08-ck-1', source: '第08回', type: 'check',
+                question: '關於「彩虹橋傳說」的描述，請勾選所有正確的敘述：',
+                options: [
+                    '一位受人敬重的領袖死後變成彩虹',
+                    '男生要向女生學習織布的技巧',
+                    '要遵守祖先的訓誡成為有用的人',
+                    '只要族人遵守祖先的訓誡，過世之後，就可以通過彩虹橋與祖靈相聚'
+                ],
+                answer: [0, 2, 3],
+                explanation: '在彩虹橋傳說中，受敬重的領袖死後化為彩虹橋，提醒族人要遵守祖訓，死後才能通過彩虹橋與祖靈相聚。（傳統上織布是女性的工作，非男生向女生學習。）'
+            }
+        ];
+
+        // ==========================================
+        // 2. 音效系統 (使用 Tone.js，無外部檔案)
+        // ==========================================
+        let soundEnabled = true;
+        let synth = null;
+
+        function ensureAudio() {
+            if (!soundEnabled) return false;
+            try {
+                if (typeof Tone === 'undefined') return false;
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function playSound(type) {
+            if (!ensureAudio()) return;
+            try {
+                if (type === 'click') {
+                    synth.triggerAttackRelease('C5', '16n');
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n');
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(['A3', 'G3'], '8n');
+                } else if (type === 'finish') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '4n');
+                }
+            } catch (e) {
+                console.warn('音效播放略過:', e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const text = document.getElementById('sound-text');
+            if (soundEnabled) {
+                icon.textContent = '🔊';
+                text.textContent = '魔法音效：開啟';
+                playSound('click');
+            } else {
+                icon.textContent = '🔇';
+                text.textContent = '魔法音效：關閉';
+            }
+        }
+
+        // ==========================================
+        // 3. 遊戲狀態管理（含角色與暱稱）
+        // ==========================================
+        const MONSTERS = [
+            { emoji: '🐻', name: '熊熊', img: '熊熊.jpg' },
+            { emoji: '🐯', name: '老虎', img: '老虎.jpg' },
+            { emoji: '🐰', name: '兔兔', img: '兔兔.jpg' },
+            { emoji: '🦝', name: '浣熊', img: '浣熊.jpg' },
+            { emoji: '🦊', name: '狐狸', img: '狐狸.jpg' },
+            { emoji: '🦖', name: '恐龍', img: '恐龍.jpg' },
+            { emoji: '🐑', name: '羊羊', img: '羊羊.jpg' },
+            { emoji: '🐼', name: '貓熊', img: '貓熊.jpg' },
+            { emoji: '🐿️', name: '松鼠', img: '松鼠.jpg' },
+            { emoji: '🐶', name: '狗狗', img: '狗狗.jpg' }
+        ];
+
+        let playerAvatar = '🐻';
+        let playerRole = '熊熊';
+        let playerNickname = '無名勇者';
+        let currentMode = 'all';
+        let currentModeLabel = '綜合魔法試煉';
+        let activeQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let streak = 0;
+        let maxStreak = 0;
+        let correctCount = 0;
+        let wrongQuestions = [];
+        let selectedCheckIndices = new Set();
+        let isAnswered = false;
+
+        // 動態渲染 10 款神奇怪獸（有圖片就顯示圖片，無圖片自動退回顯示 Emoji）
+        function renderAvatarGrid() {
+            const grid = document.getElementById('avatar-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            MONSTERS.forEach((m, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `avatar-btn ${idx === 0 ? 'selected' : ''} rounded-xl p-2 sm:p-2.5 border-2 border-amber-200 bg-white flex flex-col items-center gap-1 transition`;
+                btn.onclick = () => selectAvatar(m.emoji, m.name, btn);
+                btn.innerHTML = `
+                    <div class="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center rounded-xl overflow-hidden">
+                        <img src="${m.img}" alt="${m.name}" class="w-full h-full object-contain"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <span class="text-3xl sm:text-4xl hidden">${m.emoji}</span>
+                    </div>
+                    <span class="text-xs sm:text-sm font-bold text-slate-700">${m.name}</span>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+        renderAvatarGrid();
+
+        function selectAvatar(emoji, roleName, btnEl) {
+            playSound('click');
+            playerAvatar = emoji;
+            playerRole = roleName;
+            document.querySelectorAll('.avatar-btn').forEach(b => b.classList.remove('selected'));
+            btnEl.classList.add('selected');
+        }
+
+        // 洗牌演算法
+        function shuffle(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // 切換畫面
+        function showScreen(screenId) {
+            ['screen-home', 'screen-quiz', 'screen-result'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+
+            const isQuiz = screenId === 'screen-quiz';
+            document.getElementById('hud').classList.toggle('hidden', !isQuiz);
+            document.getElementById('progress-container').classList.toggle('hidden', !isQuiz);
+        }
+
+        function goHome() {
+            playSound('click');
+            showScreen('screen-home');
+        }
+
+        // 開始遊戲
+        function startGame(mode, customQuestions = null) {
+            playSound('click');
+            currentMode = mode;
+
+            // 讀取暱稱
+            const nickInput = document.getElementById('player-nickname').value.trim();
+            playerNickname = nickInput || playerRole;
+            document.getElementById('hud-avatar').textContent = playerAvatar;
+            document.getElementById('hud-nickname').textContent = playerNickname;
+
+            let modeLabel = '綜合魔法試煉';
+            if (customQuestions) {
+                activeQuestions = shuffle(customQuestions);
+                modeLabel = '錯題修煉';
+            } else if (mode === 'all') {
+                activeQuestions = shuffle(QUESTION_BANK).slice(0, 15);
+                modeLabel = '綜合魔法試煉';
+            } else if (mode === 'all_full') {
+                activeQuestions = shuffle(QUESTION_BANK);
+                modeLabel = '終極全題庫';
+            } else if (mode === 'tf') {
+                activeQuestions = shuffle(QUESTION_BANK.filter(q => q.type === 'tf'));
+                modeLabel = '真偽水晶球';
+            } else if (mode === 'mc') {
+                activeQuestions = shuffle(QUESTION_BANK.filter(q => q.type === 'mc'));
+                modeLabel = '智慧卷軸考驗';
+            } else if (mode === 'check') {
+                activeQuestions = shuffle(QUESTION_BANK.filter(q => q.type === 'check'));
+                modeLabel = '彩虹橋複選封印';
+            }
+
+            currentModeLabel = modeLabel;
+            currentIndex = 0;
+            score = 0;
+            streak = 0;
+            maxStreak = 0;
+            correctCount = 0;
+            wrongQuestions = [];
+
+            document.getElementById('hud-mode').textContent = modeLabel;
+            updateHUD();
+            showScreen('screen-quiz');
+            renderQuestion();
+        }
+
+        function restartCurrentMode() {
+            startGame(currentMode);
+        }
+
+        function retryWrongQuestions() {
+            if (wrongQuestions.length > 0) {
+                startGame('retry', wrongQuestions);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = score;
+            document.getElementById('hud-streak').textContent = streak;
+            document.getElementById('hud-progress').textContent = `${Math.min(currentIndex + 1, activeQuestions.length)}/${activeQuestions.length}`;
+            const pct = (currentIndex / activeQuestions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+        }
+
+        // ==========================================
+        // 4. 渲染題目與互動邏輯
+        // ==========================================
+        function renderQuestion() {
+            isAnswered = false;
+            selectedCheckIndices.clear();
+            const q = activeQuestions[currentIndex];
+
+            // 重置回饋區與按鈕
+            document.getElementById('feedback-box').classList.add('hidden');
+            document.getElementById('next-btn').classList.add('hidden');
+            document.getElementById('check-submit-btn').classList.add('hidden');
+            document.getElementById('q-hint-tag').classList.add('hidden');
+
+            // 標籤設定
+            const typeBadge = document.getElementById('q-type-badge');
+            if (q.type === 'tf') {
+                typeBadge.textContent = '⭕ 是非題';
+                typeBadge.className = 'px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-700';
+            } else if (q.type === 'mc') {
+                typeBadge.textContent = '🎯 選擇題';
+                typeBadge.className = 'px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-sky-100 text-sky-700';
+            } else {
+                typeBadge.textContent = '✅ 勾選題（複選）';
+                typeBadge.className = 'px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-purple-100 text-purple-700';
+                document.getElementById('q-hint-tag').classList.remove('hidden');
+            }
+            document.getElementById('q-source-badge').textContent = q.source;
+            document.getElementById('q-text').textContent = q.question;
+
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+
+            if (q.type === 'tf') {
+                // 是非題：大按鈕
+                container.className = 'grid grid-cols-2 gap-4 mb-6';
+                const trueBtn = document.createElement('button');
+                trueBtn.id = 'btn-tf-true';
+                trueBtn.className = 'game-btn bg-emerald-50 hover:bg-emerald-100 border-3 border-emerald-300 text-emerald-700 rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center gap-2 font-black text-2xl transition';
+                trueBtn.innerHTML = '<span class="text-5xl">⭕</span><span>正確 (O)</span>';
+                trueBtn.onclick = () => answerTF(true);
+
+                const falseBtn = document.createElement('button');
+                falseBtn.id = 'btn-tf-false';
+                falseBtn.className = 'game-btn bg-rose-50 hover:bg-rose-100 border-3 border-rose-300 text-rose-600 rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center gap-2 font-black text-2xl transition';
+                falseBtn.innerHTML = '<span class="text-5xl">❌</span><span>錯誤 (X)</span>';
+                falseBtn.onclick = () => answerTF(false);
+
+                container.appendChild(trueBtn);
+                container.appendChild(falseBtn);
+            } else if (q.type === 'mc') {
+                // 選擇題
+                container.className = 'grid grid-cols-1 gap-4 mb-6';
+                const labels = ['①', '②', '③', '④'];
+                q.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.id = `btn-mc-${idx}`;
+                    btn.className = 'game-btn w-full text-left bg-slate-50 hover:bg-sky-50 border-2 border-slate-200 hover:border-sky-300 text-slate-700 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed transition';
+                    btn.innerHTML = `<span class="text-xl sm:text-2xl text-sky-600 font-black">${labels[idx]}</span><span>${opt}</span>`;
+                    btn.onclick = () => answerMC(idx);
+                    container.appendChild(btn);
+                });
+            } else if (q.type === 'check') {
+                // 勾選題（複選）
+                container.className = 'grid grid-cols-1 gap-4 mb-6';
+                q.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.id = `btn-ck-${idx}`;
+                    btn.className = 'game-btn w-full text-left bg-slate-50 hover:bg-purple-50 border-2 border-slate-200 text-slate-700 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed transition';
+                    btn.innerHTML = `<span id="ck-icon-${idx}" class="text-2xl leading-none">⬜</span><span>${opt}</span>`;
+                    btn.onclick = () => toggleCheckOption(idx);
+                    container.appendChild(btn);
+                });
+                document.getElementById('check-submit-btn').classList.remove('hidden');
+            }
+
+            updateHUD();
+        }
+
+        // 是非題作答
+        function answerTF(choice) {
+            if (isAnswered) return;
+            isAnswered = true;
+            const q = activeQuestions[currentIndex];
+            const isCorrect = (choice === q.answer);
+
+            const trueBtn = document.getElementById('btn-tf-true');
+            const falseBtn = document.getElementById('btn-tf-false');
+            trueBtn.disabled = true;
+            falseBtn.disabled = true;
+
+            if (q.answer === true) {
+                trueBtn.className = 'rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center gap-2 font-black text-2xl bg-emerald-500 text-white border-4 border-emerald-600';
+                if (!isCorrect) falseBtn.className += ' animate-shake opacity-60';
+            } else {
+                falseBtn.className = 'rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center gap-2 font-black text-2xl bg-rose-500 text-white border-4 border-rose-600';
+                if (!isCorrect) trueBtn.className += ' animate-shake opacity-60';
+            }
+
+            handleResult(isCorrect, q);
+        }
+
+        // 選擇題作答
+        function answerMC(choiceIdx) {
+            if (isAnswered) return;
+            isAnswered = true;
+            const q = activeQuestions[currentIndex];
+            const isCorrect = (choiceIdx === q.answer);
+
+            q.options.forEach((_, idx) => {
+                const btn = document.getElementById(`btn-mc-${idx}`);
+                btn.disabled = true;
+                if (idx === q.answer) {
+                    btn.className = 'w-full text-left bg-emerald-500 text-white border-2 border-emerald-600 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed';
+                } else if (idx === choiceIdx && !isCorrect) {
+                    btn.className = 'w-full text-left bg-rose-500 text-white border-2 border-rose-600 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed animate-shake';
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            handleResult(isCorrect, q);
+        }
+
+        // 勾選題切換選取狀態
+        function toggleCheckOption(idx) {
+            if (isAnswered) return;
+            playSound('click');
+            const btn = document.getElementById(`btn-ck-${idx}`);
+            const icon = document.getElementById(`ck-icon-${idx}`);
+
+            if (selectedCheckIndices.has(idx)) {
+                selectedCheckIndices.delete(idx);
+                btn.className = 'game-btn w-full text-left bg-slate-50 hover:bg-purple-50 border-2 border-slate-200 text-slate-700 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed transition';
+                icon.textContent = '⬜';
+            } else {
+                selectedCheckIndices.add(idx);
+                btn.className = 'game-btn w-full text-left bg-purple-100 border-2 border-purple-500 text-purple-900 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed transition';
+                icon.textContent = '☑️';
+            }
+        }
+
+        // 勾選題送出
+        function submitCheckQuestion() {
+            if (isAnswered) return;
+            isAnswered = true;
+            const q = activeQuestions[currentIndex];
+            document.getElementById('check-submit-btn').classList.add('hidden');
+
+            const userArr = Array.from(selectedCheckIndices).sort();
+            const ansArr = [...q.answer].sort();
+            const isCorrect = JSON.stringify(userArr) === JSON.stringify(ansArr);
+
+            q.options.forEach((_, idx) => {
+                const btn = document.getElementById(`btn-ck-${idx}`);
+                const icon = document.getElementById(`ck-icon-${idx}`);
+                btn.disabled = true;
+
+                const isRightAns = ansArr.includes(idx);
+                const isPicked = userArr.includes(idx);
+
+                if (isRightAns && isPicked) {
+                    btn.className = 'w-full text-left bg-emerald-500 text-white border-2 border-emerald-600 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed';
+                    icon.textContent = '✅';
+                } else if (isRightAns && !isPicked) {
+                    btn.className = 'w-full text-left bg-amber-100 text-amber-800 border-2 border-amber-400 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed';
+                    icon.textContent = '⚠️';
+                } else if (!isRightAns && isPicked) {
+                    btn.className = 'w-full text-left bg-rose-500 text-white border-2 border-rose-600 rounded-2xl px-5 py-4 flex items-center gap-3 font-bold text-lg sm:text-xl leading-relaxed animate-shake';
+                    icon.textContent = '❌';
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            handleResult(isCorrect, q);
+        }
+
+        // 處理答題結果
+        function handleResult(isCorrect, q) {
+            const box = document.getElementById('feedback-box');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const desc = document.getElementById('feedback-desc');
+
+            if (isCorrect) {
+                playSound('correct');
+                correctCount++;
+                streak++;
+                if (streak > maxStreak) maxStreak = streak;
+                const bonus = Math.min(streak - 1, 5) * 2;
+                score += 10 + bonus;
+
+                box.className = 'rounded-2xl p-4 sm:p-5 mb-5 border-2 bg-emerald-50 border-emerald-300 text-emerald-900 animate-pop';
+                icon.textContent = '🎉';
+                title.textContent = bonus > 0 ? `答對了！連勝加成 +${bonus} 分！` : '答對了！太棒了！';
+            } else {
+                playSound('wrong');
+                streak = 0;
+                wrongQuestions.push(q);
+
+                box.className = 'rounded-2xl p-4 sm:p-5 mb-5 border-2 bg-rose-50 border-rose-300 text-rose-900 animate-pop';
+                icon.textContent = '💡';
+                title.textContent = '再接再厲！看看正確觀念：';
+            }
+
+            desc.textContent = q.explanation;
+            box.classList.remove('hidden');
+
+            const nextBtn = document.getElementById('next-btn');
+            nextBtn.classList.remove('hidden');
+            nextBtn.innerHTML = (currentIndex === activeQuestions.length - 1)
+                ? '<span>查看成績</span> <span>🏆</span>'
+                : '<span>下一題</span> <span>➡️</span>';
+
+            updateHUD();
+        }
+
+        function nextQuestion() {
+            playSound('click');
+            currentIndex++;
+            if (currentIndex < activeQuestions.length) {
+                renderQuestion();
+            } else {
+                showResultScreen();
+            }
+        }
+
+        // ==========================================
+        // 5. 結算畫面與排行榜
+        // ==========================================
+        async function showResultScreen() {
+            playSound('finish');
+            document.getElementById('progress-bar').style.width = '100%';
+            showScreen('screen-result');
+
+            const total = activeQuestions.length;
+            const ratio = correctCount / total;
+
+            const emoji = document.getElementById('result-emoji');
+            const title = document.getElementById('result-title');
+            const subtitle = document.getElementById('result-subtitle');
+
+            document.getElementById('res-avatar').textContent = playerAvatar;
+            document.getElementById('res-nickname').textContent = playerNickname;
+
+            if (ratio === 1) {
+                emoji.textContent = '👑';
+                title.textContent = '滿分！傳說中的家鄉大賢者！';
+                subtitle.textContent = '太厲害了，所有魔法試煉都難不倒你！';
+            } else if (ratio >= 0.8) {
+                emoji.textContent = '🏆';
+                title.textContent = '超棒的冒險表現！';
+                subtitle.textContent = '你的知識力量非常強大，再把錯題看一次就滿分囉！';
+            } else if (ratio >= 0.6) {
+                emoji.textContent = '⭐';
+                title.textContent = '表現不錯喔！';
+                subtitle.textContent = '已經掌握大部分重點了，繼續修煉吧！';
+            } else {
+                emoji.textContent = '🌱';
+                title.textContent = '很好的冒險開始！';
+                subtitle.textContent = '多挑戰幾次就能把所有重點記起來囉！';
+            }
+
+            document.getElementById('res-score').textContent = score;
+            document.getElementById('res-correct').textContent = `${correctCount}/${total}`;
+            document.getElementById('res-streak').textContent = maxStreak;
+
+            // 寫入排行榜
+            if (window.saveScoreToLeaderboard && currentMode !== 'retry') {
+                await window.saveScoreToLeaderboard({
+                    nickname: playerNickname,
+                    avatar: playerAvatar,
+                    mode: currentModeLabel,
+                    score: score,
+                    correct: `${correctCount}/${total}`,
+                    maxStreak: maxStreak,
+                    createdAt: Date.now()
+                });
+            }
+
+            const wrongSection = document.getElementById('wrong-review-section');
+            const wrongList = document.getElementById('wrong-list');
+            const retryBtn = document.getElementById('retry-wrong-btn');
+
+            if (wrongQuestions.length > 0) {
+                wrongSection.classList.remove('hidden');
+                retryBtn.classList.remove('hidden');
+                wrongList.innerHTML = '';
+                wrongQuestions.forEach((q, i) => {
+                    const item = document.createElement('div');
+                    item.className = 'bg-white p-3 rounded-xl border border-amber-200 text-sm';
+                    item.innerHTML = `
+                        <div class="font-bold text-slate-800 mb-1">${i + 1}. ${q.question}</div>
+                        <div class="text-emerald-700 font-medium">💡 ${q.explanation}</div>
+                    `;
+                    wrongList.appendChild(item);
+                });
+            } else {
+                wrongSection.classList.add('hidden');
+                retryBtn.classList.add('hidden');
+            }
+        }
+
+        async function openLeaderboard() {
+            playSound('click');
+            document.getElementById('modal-leaderboard').classList.remove('hidden');
+            const listEl = document.getElementById('leaderboard-list');
+            listEl.innerHTML = '<div class="text-center text-slate-500 py-8">讀取英雄榜中...</div>';
+
+            const records = window.fetchLeaderboard ? await window.fetchLeaderboard() : [];
+            if (records.length === 0) {
+                listEl.innerHTML = '<div class="text-center text-slate-500 py-8">目前還沒有冒險紀錄，快來搶下第一名吧！</div>';
+                return;
+            }
+
+            listEl.innerHTML = '';
+            records.forEach((r, idx) => {
+                const rankBadge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between gap-2 p-3 rounded-2xl border-2 ${
+                    idx === 0 ? 'bg-amber-100 border-amber-400' : 'bg-white border-amber-200'
+                }`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-8 text-center font-black text-lg text-amber-700">${rankBadge}</div>
+                        <div class="text-2xl">${r.avatar || '🐻'}</div>
+                        <div class="min-w-0">
+                            <div class="font-black text-indigo-950 truncate">${r.nickname || '勇者'}</div>
+                            <div class="text-xs text-slate-500">${r.mode || '試煉'}｜答對 ${r.correct || '-'}｜連勝 ${r.maxStreak || 0}</div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-lg font-black text-amber-700">${r.score} 分</div>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        function closeLeaderboard() {
+            playSound('click');
+            document.getElementById('modal-leaderboard').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
