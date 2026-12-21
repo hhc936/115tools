@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>考卷格式自動校正與排版工具</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 芫荽字體 (Iansui) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" rel="stylesheet">
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Mammoth.js (Word .docx) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <!-- JSZip (讀取 .docx 內部 XML 還原注音與自動編號) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script>
+        if (typeof pdfjsLib !== 'undefined') {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Iansui', 'Noto Sans TC', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .exam-font {
+            font-family: 'Iansui', 'BiauKai', 'DFKai-SB', '標楷體', serif;
+        }
+        .paper-sheet {
+            background: white;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            margin: 0 auto;
+            position: relative;
+            overflow: hidden;
+        }
+        .docx-content {
+            outline: none;
+        }
+        .docx-content p {
+            margin-bottom: 0.45em;
+        }
+        .docx-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 0.5em 0;
+        }
+        .docx-content td, .docx-content th {
+            border: 1px solid #334155;
+            padding: 4px 6px;
+        }
+        ruby {
+            ruby-position: over;
+        }
+        rt {
+            font-size: 0.55em;
+            color: #1e293b;
+        }
+        /* 直式注音聲調位置修正（將 ˊ ˇ ˋ 鎖定在最後一個注音符號的右側正中間） */
+        .bpmf-pair {
+            position: relative;
+            display: inline-block;
+            line-height: 1;
+        }
+        .bpmf-tone {
+            position: absolute;
+            left: 0.78em;
+            top: -0.12em;
+            font-size: 0.72em;
+            font-weight: 700;
+            -webkit-text-stroke: 0.025em currentColor;
+            line-height: 1;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .bpmf-neutral {
+            display: inline-block;
+            font-size: 0.78em;
+            font-weight: 700;
+            -webkit-text-stroke: 0.025em currentColor;
+            line-height: 0.6;
+            text-align: center;
+        }
+        @media print {
+            html, body {
+                background: white !important;
+                height: auto !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-area, .flex-1 {
+                display: block !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                overflow: visible !important;
+            }
+            #previewContainer {
+                display: block !important;
+            }
+            .paper-sheet {
+                box-shadow: none !important;
+                margin: 0 !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                border: none !important;
+            }
+            .paper-sheet:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            @page {
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden text-slate-800">
+
+    <!-- 頂部工具列 -->
+    <header class="no-print bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm z-30">
+        <div class="flex items-center gap-2.5">
+            <div class="bg-indigo-600 text-white w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm shadow-sm">
+                卷
+            </div>
+            <div>
+                <h1 class="text-base font-bold text-slate-900 leading-tight">考卷格式自動校正與排版工具</h1>
+                <p class="text-[11px] text-slate-500">支援 Word (.docx) 編輯微調、PDF / 圖片無重疊覆蓋表頭</p>
+            </div>
+        </div>
+        <button id="printBtn" onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2 cursor-pointer">
+            <span>🖨️</span>
+            <span>列印 / 另存 PDF</span>
+        </button>
+    </header>
+
+    <!-- 主工作區 -->
+    <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+
+        <!-- 左側控制面板 -->
+        <aside class="no-print w-full md:w-80 lg:w-96 bg-white border-r border-slate-200 overflow-y-auto p-5 space-y-5 shrink-0">
+
+            <!-- 1. 上傳考卷 -->
+            <section>
+                <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-1.5">
+                    <span class="bg-indigo-100 text-indigo-700 w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">1</span>
+                    上傳考卷 (Word / PDF / 圖片)
+                </h2>
+
+                <div id="dropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center cursor-pointer hover:border-indigo-400 hover:bg-slate-50 transition relative">
+                    <input type="file" id="fileInput" accept=".docx,.pdf,image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                    <div class="text-2xl mb-1.5 text-slate-400">☁️</div>
+                    <div class="text-sm font-semibold text-slate-700">點擊或拖曳檔案至此</div>
+                    <div class="text-[11px] text-slate-400 mt-1">支援 Word (.docx) 編輯排版・純本機處理不外傳</div>
+                </div>
+
+                <div id="fileStatus" class="hidden mt-2.5 text-xs font-medium text-emerald-600 flex items-start gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                    <span>✓</span>
+                    <span id="fileStatusText">準備就緒</span>
+                </div>
+            </section>
+
+            <!-- 2. 表頭資訊設定 -->
+            <section class="border-t border-slate-100 pt-4">
+                <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-1.5">
+                    <span class="bg-indigo-100 text-indigo-700 w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">2</span>
+                    考卷表頭資訊設定
+                </h2>
+                <div class="space-y-2.5 text-sm">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">學校名稱</label>
+                            <input type="text" id="schoolName" value="彰化縣新港國小" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">學年度 / 學期</label>
+                            <input type="text" id="semester" value="115學年度第1學期" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">科目</label>
+                            <input type="text" id="subject" value="國語科" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">年級</label>
+                            <input type="text" id="grade" value="四年級" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">考試名稱 / 範圍</label>
+                        <input type="text" id="examTitle" value="單元卷：第十二課 寧靜的音樂會" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Word 專屬排版微調區 (載入 .docx 時顯示) -->
+            <section id="docxControls" class="hidden border-t border-slate-100 pt-4 bg-indigo-50/50 -mx-5 px-5 pb-4">
+                <h2 class="text-sm font-bold text-indigo-800 mb-3 flex items-center gap-1.5">
+                    <span class="bg-indigo-600 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">W</span>
+                    Word 文字排版與間距微調
+                </h2>
+                <div class="space-y-3 text-sm">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label class="font-medium text-slate-700">字體大小</label>
+                            <span id="fontSizeVal" class="text-indigo-600 font-bold">14pt</span>
+                        </div>
+                        <input type="range" id="docxFontSize" min="10" max="20" step="0.5" value="14" class="w-full accent-indigo-600">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label class="font-medium text-slate-700">行距 (Line Height)</label>
+                            <span id="lineHeightVal" class="text-indigo-600 font-bold">1.6</span>
+                        </div>
+                        <input type="range" id="docxLineHeight" min="1.0" max="2.5" step="0.1" value="1.6" class="w-full accent-indigo-600">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label class="font-medium text-slate-700">字元間距 (Letter Spacing)</label>
+                            <span id="letterSpacingVal" class="text-indigo-600 font-bold">0.5px</span>
+                        </div>
+                        <input type="range" id="docxLetterSpacing" min="0" max="6" step="0.5" value="0.5" class="w-full accent-indigo-600">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">文字對齊</label>
+                            <select id="docxAlign" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                <option value="left">靠左對齊</option>
+                                <option value="justify">左右對齊</option>
+                                <option value="center">置中對齊</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">書寫方向</label>
+                            <select id="docxWritingMode" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                <option value="horizontal-tb">橫書 (左→右)</option>
+                                <option value="vertical-rl">直書 (右→左)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-indigo-700 bg-white/70 p-2 rounded border border-indigo-100">
+                        💡 <strong>可直接點擊右側考卷文字</strong>進行修改、補換行或調整作答括號！
+                    </p>
+
+                    <!-- 類似 Word 的選取文字格式工具列 -->
+                    <div class="pt-2 border-t border-indigo-100">
+                        <label class="block text-xs font-medium text-indigo-800 mb-1.5">反白選取文字格式（類 Word）</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" id="btnSelGrow" class="px-2.5 py-1.5 text-xs font-bold bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded-md shadow-sm transition cursor-pointer" title="放大反白文字">A+ 放大</button>
+                            <button type="button" id="btnSelShrink" class="px-2.5 py-1.5 text-xs font-bold bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded-md shadow-sm transition cursor-pointer" title="縮小反白文字">A- 縮小</button>
+                            <button type="button" id="btnSelBold" class="px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-md shadow-sm transition cursor-pointer" title="粗體">B</button>
+                            <button type="button" id="btnSelUnderline" class="px-2.5 py-1.5 text-xs font-semibold underline bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-md shadow-sm transition cursor-pointer" title="底線">U</button>
+                            <button type="button" id="btnSelReset" class="px-2 py-1.5 text-xs bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 rounded-md shadow-sm transition cursor-pointer" title="清除選取區格式">重設</button>
+                        </div>
+                        <div class="text-[10px] text-slate-500 mt-1">先在右側用滑鼠反白要調整的字，再點上方按鈕。</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 版面與遮罩校正 -->
+            <section class="border-t border-slate-100 pt-4">
+                <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-1.5">
+                    <span class="bg-indigo-100 text-indigo-700 w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">3</span>
+                    版面微調與遮蔽舊表頭
+                </h2>
+
+                <div class="space-y-4 text-sm">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">紙張規格</label>
+                            <select id="paperSize" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                <option value="a4-portrait">A4 直式</option>
+                                <option value="a4-landscape">A4 橫式</option>
+                                <option value="b4-landscape">B4 橫式 (雙頁並列)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">表頭位置</label>
+                            <select id="headerPosition" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                <option value="top">頂部橫式 (適合所有考卷)</option>
+                                <option value="right">右側直式 (適合國語直書)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label class="font-medium text-slate-600">遮蓋/裁切頂部舊標題</label>
+                            <span id="cropTopVal" class="text-indigo-600 font-bold">0%</span>
+                        </div>
+                        <input type="range" id="cropTop" min="0" max="25" value="0" class="w-full accent-indigo-600">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label class="font-medium text-slate-600">遮蓋/裁切右側舊標題</label>
+                            <span id="cropRightVal" class="text-indigo-600 font-bold">0%</span>
+                        </div>
+                        <input type="range" id="cropRight" min="0" max="25" value="0" class="w-full accent-indigo-600">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <label class="font-medium text-slate-600">內容縮放比例 (PDF/圖片)</label>
+                            <span id="scaleVal" class="text-indigo-600 font-bold">100%</span>
+                        </div>
+                        <input type="range" id="contentScale" min="60" max="120" value="100" class="w-full accent-indigo-600">
+                    </div>
+
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-xs font-medium text-slate-600">旋轉角度 (PDF/圖片)</span>
+                        <button id="rotateBtn" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                            ↻ 旋轉 90° (<span id="rotateVal">0°</span>)
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 一鍵自動格式健檢與校正 -->
+            <section class="border-t border-slate-100 pt-4 pb-6">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                        <span class="bg-emerald-100 text-emerald-700 w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">4</span>
+                        一鍵自動格式健檢與校正
+                    </h2>
+                    <button id="btnCheckAll" class="text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 rounded-md transition cursor-pointer shadow-sm">
+                        全部執行
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-500 mb-3">點擊按鈕由系統自動偵測與修正（Word 檔效果最佳）：</p>
+                <div class="space-y-2 text-xs">
+                    <button id="btnFixHeader" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition flex items-center justify-between gap-2 cursor-pointer bg-white">
+                        <div>
+                            <div class="font-bold text-slate-800">1. 表頭與欄位重整</div>
+                            <div class="text-[11px] text-slate-500">清除 Word 殘留舊表頭並重繪標準欄位</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded">執行</span>
+                    </button>
+
+                    <button id="btnFixVertical" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition flex items-center justify-between gap-2 cursor-pointer bg-white">
+                        <div>
+                            <div class="font-bold text-slate-800">2. 直書與注音最佳化</div>
+                            <div class="text-[11px] text-slate-500">切換直書排版、右側表頭與適合注音行距</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded">套用</span>
+                    </button>
+
+                    <button id="btnCheckSections" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition flex items-center justify-between gap-2 cursor-pointer bg-white">
+                        <div>
+                            <div class="font-bold text-slate-800">3. 題號檢查與防拆頁</div>
+                            <div class="text-[11px] text-slate-500">掃描大題題號連貫性，避免跨頁截斷選項</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded">檢查</span>
+                    </button>
+
+                    <button id="btnFixSpacing" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition flex items-center justify-between gap-2 cursor-pointer bg-white">
+                        <div>
+                            <div class="font-bold text-slate-800">4. 加大作答區與間距</div>
+                            <div class="text-[11px] text-slate-500">自動拉寬括號 (　　) 並放大行距與字距</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded">放大</span>
+                    </button>
+
+                    <button id="btnCheckScore" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition flex items-center justify-between gap-2 cursor-pointer bg-white">
+                        <div>
+                            <div class="font-bold text-slate-800">5. 配分自動驗算</div>
+                            <div class="text-[11px] text-slate-500">自動抓取各題「共 X 分」並加總檢查</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded">驗算</span>
+                    </button>
+
+                    <button id="btnAddNumbers" class="w-full text-left p-2.5 rounded-lg border border-indigo-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition flex items-center justify-between gap-2 cursor-pointer bg-indigo-50/30">
+                        <div>
+                            <div class="font-bold text-indigo-800">6. 自動補上小題題號</div>
+                            <div class="text-[11px] text-indigo-600">依各大題自動補上 1 2 3 純數字題號</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-semibold text-white bg-indigo-600 px-2 py-1 rounded">補號</span>
+                    </button>
+
+                    <button id="btnAddOptions" class="w-full text-left p-2.5 rounded-lg border border-sky-200 hover:border-sky-400 hover:bg-sky-50/50 transition flex items-center justify-between gap-2 cursor-pointer bg-sky-50/30">
+                        <div>
+                            <div class="font-bold text-sky-800">7. 自動補上選擇題選項號碼</div>
+                            <div class="text-[11px] text-sky-600">偵測選擇題選項並自動補上 ① ② ③ ④</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-semibold text-white bg-sky-600 px-2 py-1 rounded">補選項</span>
+                    </button>
+
+                    <button id="btnAlignOptions" class="w-full text-left p-2.5 rounded-lg border border-teal-200 hover:border-teal-400 hover:bg-teal-50/50 transition flex items-center justify-between gap-2 cursor-pointer bg-teal-50/30">
+                        <div>
+                            <div class="font-bold text-teal-800">8. 自動對齊選擇題選項</div>
+                            <div class="text-[11px] text-teal-600">依長短自動將 ①②③④ 排成 4 欄 / 2 欄 / 換行對齊</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-semibold text-white bg-teal-600 px-2 py-1 rounded">對齊</span>
+                    </button>
+                </div>
+                <div id="autoCheckResult" class="hidden mt-3 text-[11px] leading-relaxed p-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 space-y-1"></div>
+            </section>
+
+            <!-- 5. ㄅㄆㄇ 注音符號快輸鍵盤 -->
+            <section class="border-t border-slate-100 pt-4 pb-8">
+                <h2 class="text-sm font-bold text-slate-800 mb-2 flex items-center gap-1.5">
+                    <span class="bg-amber-100 text-amber-700 w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">ㄅ</span>
+                    注音符號快輸鍵盤
+                </h2>
+                <p class="text-[11px] text-slate-500 mb-2">先點擊右側考卷要補注音的位置，再點下方符號即可直接插入：</p>
+                <div id="bopomofoPad" class="grid grid-cols-7 gap-1 bg-slate-50 p-2 rounded-lg border border-slate-200"></div>
+            </section>
+        </aside>
+
+        <!-- 右側即時預覽區 -->
+        <main class="print-area flex-1 overflow-auto p-6 md:p-10 bg-slate-200/70">
+            <div id="previewContainer" class="space-y-8">
+                <!-- 尚未上傳檔案時顯示的範例頁 -->
+                <div class="paper-sheet w-[210mm] min-h-[297mm] p-[10mm] flex flex-col">
+                    <div id="sampleHeader"></div>
+                    <div class="flex-1 border-2 border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center text-slate-400 p-8 text-center">
+                        <div class="text-4xl mb-3">📄</div>
+                        <div class="text-base font-bold text-slate-600 mb-1">尚未上傳考卷檔案</div>
+                        <div class="text-xs max-w-sm leading-relaxed">
+                            請從左側上傳 <strong>Word (.docx)</strong>、<strong>PDF</strong> 或<strong>圖片</strong>。<br>
+                            上傳 Word 檔後即可調整字體大小、行距、字距、直橫書與一鍵自動格式健檢！
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // 全域狀態
+        let currentMode = 'empty'; // 'empty' | 'docx' | 'image'
+        let uploadedPages = [];
+        let uploadedDocxHtml = null;
+        let currentRotation = 0;
+
+        // DOM 元件
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileStatus = document.getElementById('fileStatus');
+        const fileStatusText = document.getElementById('fileStatusText');
+        // 建立左側「ㄅㄆㄇ 注音符號快輸鍵盤」（新增 ①②③④ 選項符號）
+        const bopomofoSymbols = [
+            'ㄅ','ㄆ','ㄇ','ㄈ','ㄉ','ㄊ','ㄋ',
+            'ㄌ','ㄍ','ㄎ','ㄏ','ㄐ','ㄑ','ㄒ',
+            'ㄓ','ㄔ','ㄕ','ㄖ','ㄗ','ㄘ','ㄙ',
+            'ㄧ','ㄨ','ㄩ','ㄚ','ㄛ','ㄜ','ㄝ',
+            'ㄞ','ㄟ','ㄠ','ㄡ','ㄢ','ㄣ','ㄤ',
+            'ㄥ','ㄦ','ˊ','ˇ','ˋ','˙','　',
+            '①','②','③','④','⑤','○','✕'
+        ];
+
+        // 更新滑桿與角度數值標籤
+        function updateLabels() {
+            const fontSizeEl = document.getElementById('docxFontSize');
+            const lineHeightEl = document.getElementById('docxLineHeight');
+            const letterSpacingEl = document.getElementById('docxLetterSpacing');
+            const cropTopEl = document.getElementById('cropTop');
+            const cropRightEl = document.getElementById('cropRight');
+            const scaleEl = document.getElementById('contentScale');
+            const rotateEl = document.getElementById('rotateVal');
+
+            if (fontSizeEl) document.getElementById('fontSizeVal').textContent = `${fontSizeEl.value}pt`;
+            if (lineHeightEl) document.getElementById('lineHeightVal').textContent = lineHeightEl.value;
+            if (letterSpacingEl) document.getElementById('letterSpacingVal').textContent = `${letterSpacingEl.value}px`;
+            if (cropTopEl) document.getElementById('cropTopVal').textContent = `${cropTopEl.value}%`;
+            if (cropRightEl) document.getElementById('cropRightVal').textContent = `${cropRightEl.value}%`;
+            if (scaleEl) document.getElementById('scaleVal').textContent = `${scaleEl.value}%`;
+            if (rotateEl) rotateEl.textContent = `${currentRotation}°`;
+        }
+
+        // 自動清理 Word (.docx) 內文開頭常見的舊表頭
+        function cleanDocxHeader(html) {
+            const temp = document.createElement('div');
+            temp.innerHTML = html;
+            const headerKeywords = [
+                '學年度', '第', '學期', '國小', '國中', '翰林版', '康軒版', '南一版',
+                '範圍：', '範圍:', '得分：', '得分:', '姓名：', '姓名:', '座號', '班級',
+                '命題教師', '考試時間', '家長簽章'
+            ];
+            const children = Array.from(temp.children);
+            for (let i = 0; i < Math.min(children.length, 6); i++) {
+                const el = children[i];
+                const txt = (el.textContent || '').trim();
+                if (!txt) {
+                    el.remove();
+                    continue;
+                }
+                const matchCount = headerKeywords.filter(k => txt.includes(k)).length;
+                // 若開頭段落包含多個表頭關鍵字，且不含大題題號「一、」，則視為舊表頭移除
+                if (matchCount >= 2 && !/[一二三四五六七八九十]+、/.test(txt)) {
+                    el.remove();
+                }
+            }
+            return temp.innerHTML;
+        }
+
+        // 即時預覽的輸入欄位 ID 清單
+        const liveInputs = [
+            'schoolName', 'semester', 'subject', 'examTitle', 'grade',
+            'paperSize', 'headerPosition', 'cropTop', 'cropRight', 'contentScale',
+            'docxFontSize', 'docxLineHeight', 'docxLetterSpacing', 'docxAlign', 'docxWritingMode'
+        ];
+
+        // 綁定所有輸入欄位即時預覽
+        liveInputs.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', () => {
+                    updateLabels();
+                    renderPreview();
+                });
+                el.addEventListener('change', () => {
+                    updateLabels();
+                    renderPreview();
+                });
+            }
+        });
+
+        // 綁定旋轉按鈕
+        const rotateBtn = document.getElementById('rotateBtn');
+        if (rotateBtn) {
+            rotateBtn.addEventListener('click', () => {
+                currentRotation = (currentRotation + 90) % 360;
+                updateLabels();
+                renderPreview();
+            });
+        }
+
+        // 綁定檔案上傳與拖曳
+        if (fileInput) {
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleFile(e.target.files[0]);
+                }
+            });
+        }
+        if (dropZone) {
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-indigo-500', 'bg-indigo-50/40');
+            });
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+            });
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    handleFile(e.dataTransfer.files[0]);
+                }
+            });
+        }
+
+        // 進階解析 Word (.docx) 內部 XML，還原被 Mammoth 忽略的注音 (Ruby/EQ/文字方塊) 與自動編號 (題號/選項)
+        async function convertDocxWithRuby(arrayBuffer) {
+            if (typeof JSZip === 'undefined') {
+                const res = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+                return res.value || '<p>（此檔案內容為空）</p>';
+            }
+
+            const zip = await JSZip.loadAsync(arrayBuffer);
+            const docXmlFile = zip.file('word/document.xml');
+            if (!docXmlFile) {
+                const res = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+                return res.value || '<p>（此檔案內容為空）</p>';
+            }
+
+            const xmlText = await docXmlFile.async('text');
+            const parser = new DOMParser();
+            const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
+            const body = xmlDoc.getElementsByTagName('w:body')[0] || xmlDoc.getElementsByTagName('body')[0];
+            if (!body) {
+                const res = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+                return res.value || '<p>（此檔案內容為空）</p>';
+            }
+
+            // 讀取 word/numbering.xml 以還原 Word 自動編號（題號 1.2.3. 與選擇題選項 ①②③④）
+            const numFormats = {};
+            const numXmlFile = zip.file('word/numbering.xml');
+            if (numXmlFile) {
+                const numXmlText = await numXmlFile.async('text');
+                const numDoc = parser.parseFromString(numXmlText, 'application/xml');
+                const absMap = {};
+                const absNums = numDoc.getElementsByTagName('w:abstractNum');
+                for (let i = 0; i < absNums.length; i++) {
+                    const absId = absNums[i].getAttribute('w:abstractNumId');
+                    const lvls = absNums[i].getElementsByTagName('w:lvl');
+                    absMap[absId] = {};
+                    for (let j = 0; j < lvls.length; j++) {
+                        const ilvl = lvls[j].getAttribute('w:ilvl') || '0';
+                        const fmtEl = lvls[j].getElementsByTagName('w:numFmt')[0];
+                        const txtEl = lvls[j].getElementsByTagName('w:lvlText')[0];
+                        absMap[absId][ilvl] = {
+                            fmt: fmtEl ? fmtEl.getAttribute('w:val') : 'decimal',
+                            text: txtEl ? txtEl.getAttribute('w:val') : '%1.'
+                        };
+                    }
+                }
+                const nums = numDoc.getElementsByTagName('w:num');
+                for (let i = 0; i < nums.length; i++) {
+                    const numId = nums[i].getAttribute('w:numId');
+                    const absRef = nums[i].getElementsByTagName('w:abstractNumId')[0];
+                    if (absRef) {
+                        numFormats[numId] = absMap[absRef.getAttribute('w:val')] || {};
+                    }
+                }
+            }
+            const numCounters = {};
+            const circledNums = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩'];
+
+            function formatAutoNumber(numId, ilvl) {
+                const key = `${numId}_${ilvl}`;
+                numCounters[key] = (numCounters[key] || 0) + 1;
+                const n = numCounters[key];
+                const info = (numFormats[numId] && numFormats[numId][ilvl]) || { fmt: 'decimal', text: '%1.' };
+                if (info.fmt === 'decimalEnclosedCircle' || info.fmt === 'decimalEnclosedCircleChinese') {
+                    return (circledNums[n - 1] || `(${n})`) + ' ';
+                }
+                if (info.fmt === 'lowerLetter') return String.fromCharCode(96 + n) + '. ';
+                if (info.fmt === 'upperLetter') return String.fromCharCode(64 + n) + '. ';
+                if (info.fmt === 'decimal') {
+                    return (info.text ? info.text.replace('%1', n).replace('%2', n) : `${n}.`) + ' ';
+                }
+                if (info.fmt === 'bullet') return '• ';
+                return `${n}. `;
+            }
+
+            function getTextFromNode(node) {
+                let text = '';
+                const tNodes = node.getElementsByTagName('w:t');
+                for (let i = 0; i < tNodes.length; i++) {
+                    text += tNodes[i].textContent || '';
+                }
+                return text;
+            }
+
+            function parseRun(rNode) {
+                let out = '';
+                for (let i = 0; i < rNode.childNodes.length; i++) {
+                    const child = rNode.childNodes[i];
+                    const name = child.nodeName;
+                    if (name === 'w:t') {
+                        out += (child.textContent || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    } else if (name === 'w:tab') {
+                        out += '&emsp;';
+                    } else if (name === 'w:br') {
+                        out += '<br>';
+                    } else if (name === 'w:instrText') {
+                        // 解析 Word EQ 域代碼裡的注音 (例如: EQ \o(\s\up 9(注音),\s\do 0(字)))
+                        const instr = child.textContent || '';
+                        const eqMatch = instr.match(/EQ\s*\\o\s*\(([^,]+),\s*([^)]+)\)/i);
+                        if (eqMatch) {
+                            const part1 = eqMatch[1].replace(/\\s\\up\s*\d+\s*\(?/i, '').replace(/[()]/g, '').trim();
+                            const part2 = eqMatch[2].replace(/\\s\\do\s*\d+\s*\(?/i, '').replace(/[()]/g, '').trim();
+                            if (part1 && part2) {
+                                out += `<ruby>${part2}<rt>${part1}</rt></ruby>`;
+                            }
+                        }
+                    } else if (name === 'w:ruby') {
+                        const rtNode = child.getElementsByTagName('w:rt')[0];
+                        const baseNode = child.getElementsByTagName('w:rubyBase')[0];
+                        const baseText = baseNode ? getTextFromNode(baseNode) : '';
+                        const rtText = rtNode ? getTextFromNode(rtNode) : '';
+                        if (baseText || rtText) {
+                            out += `<ruby>${baseText}<rt>${rtText}</rt></ruby>`;
+                        }
+                    } else if (name === 'w:drawing' || name === 'mc:AlternateContent' || name === 'w:pict') {
+                        const txBoxes = child.getElementsByTagName('w:txbxContent');
+                        for (let b = 0; b < txBoxes.length; b++) {
+                            const t = getTextFromNode(txBoxes[b]).trim();
+                            if (t) out += `<span class="text-xs text-slate-700">${t}</span>`;
+                        }
+                    }
+                }
+                return out;
+            }
+
+            function parseParagraph(pNode) {
+                let prefix = '';
+                const pPr = pNode.getElementsByTagName('w:pPr')[0];
+                if (pPr) {
+                    const numPr = pPr.getElementsByTagName('w:numPr')[0];
+                    if (numPr) {
+                        const numIdEl = numPr.getElementsByTagName('w:numId')[0];
+                        const ilvlEl = numPr.getElementsByTagName('w:ilvl')[0];
+                        if (numIdEl) {
+                            const numId = numIdEl.getAttribute('w:val');
+                            const ilvl = ilvlEl ? ilvlEl.getAttribute('w:val') : '0';
+                            if (numId && numId !== '0') {
+                                prefix = `<span class="font-bold mr-1">${formatAutoNumber(numId, ilvl)}</span>`;
+                            }
+                        }
+                    }
+                }
+
+                let pHtml = '';
+                for (let i = 0; i < pNode.childNodes.length; i++) {
+                    const child = pNode.childNodes[i];
+                    if (child.nodeName === 'w:r') {
+                        pHtml += parseRun(child);
+                    } else if (child.nodeName === 'w:ruby') {
+                        const rtNode = child.getElementsByTagName('w:rt')[0];
+                        const baseNode = child.getElementsByTagName('w:rubyBase')[0];
+                        const baseText = baseNode ? getTextFromNode(baseNode) : '';
+                        const rtText = rtNode ? getTextFromNode(rtNode) : '';
+                        if (baseText || rtText) {
+                            pHtml += `<ruby>${baseText}<rt>${rtText}</rt></ruby>`;
+                        }
+                    } else if (child.nodeName === 'w:hyperlink') {
+                        const runs = child.getElementsByTagName('w:r');
+                        for (let j = 0; j < runs.length; j++) {
+                            pHtml += parseRun(runs[j]);
+                        }
+                    }
+                }
+                return `<p>${prefix}${pHtml || '&nbsp;'}</p>`;
+            }
+
+            function parseTable(tblNode) {
+                let html = '<table>';
+                const rows = tblNode.childNodes;
+                for (let i = 0; i < rows.length; i++) {
+                    if (rows[i].nodeName !== 'w:tr') continue;
+                    html += '<tr>';
+                    const cells = rows[i].childNodes;
+                    for (let j = 0; j < cells.length; j++) {
+                        if (cells[j].nodeName !== 'w:tc') continue;
+                        html += '<td>';
+                        const cellChildren = cells[j].childNodes;
+                        for (let k = 0; k < cellChildren.length; k++) {
+                            if (cellChildren[k].nodeName === 'w:p') {
+                                html += parseParagraph(cellChildren[k]);
+                            }
+                        }
+                        html += '</td>';
+                    }
+                    html += '</tr>';
+                }
+                html += '</table>';
+                return html;
+            }
+
+            let finalHtml = '';
+            for (let i = 0; i < body.childNodes.length; i++) {
+                const node = body.childNodes[i];
+                if (node.nodeName === 'w:p') {
+                    finalHtml += parseParagraph(node);
+                } else if (node.nodeName === 'w:tbl') {
+                    finalHtml += parseTable(node);
+                }
+            }
+            return finalHtml || '<p>（此檔案內容為空）</p>';
+        }
+
+        // 處理檔案上傳 (Word / PDF / 圖片)
+        async function handleFile(file) {
+            uploadedPages = [];
+            uploadedDocxHtml = null;
+            fileStatus.classList.remove('hidden', 'text-red-600');
+            fileStatus.classList.add('text-emerald-600');
+            fileStatusText.textContent = `正在解析：${file.name}...`;
+
+            const lowerName = file.name.toLowerCase();
+
+            try {
+                if (lowerName.endsWith('.doc') && !lowerName.endsWith('.docx')) {
+                    throw new Error('不支援舊版 .doc 格式，請先用 Word 另存為 .docx 再上傳。');
+                }
+
+                if (lowerName.endsWith('.docx') || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+                    if (typeof mammoth === 'undefined' && typeof JSZip === 'undefined') {
+                        throw new Error('Word 解析元件尚未載入完成，請檢查網路連線或重新整理頁面。');
+                    }
+                    const arrayBuffer = await file.arrayBuffer();
+                    const rawHtml = await convertDocxWithRuby(arrayBuffer);
+                    uploadedDocxHtml = cleanDocxHeader(rawHtml);
+                    currentMode = 'docx';
+                    docxControls.classList.remove('hidden');
+                    fileStatusText.textContent = `已載入 Word 檔：${file.name}（已套用芫荽字體並保留注音）`;
+                    renderPreview();
+                    return;
+                } else if (file.type === 'application/pdf' || lowerName.endsWith('.pdf')) {
+                    if (typeof pdfjsLib === 'undefined') {
+                        throw new Error('PDF 解析元件 (pdf.js) 尚未載入完成，請檢查網路連線或重新整理頁面。');
+                    }
+                    currentMode = 'image';
+                    docxControls.classList.add('hidden');
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        fileStatusText.textContent = `正在解析 PDF 第 ${i} / ${pdf.numPages} 頁...`;
+                        const page = await pdf.getPage(i);
+                        const viewport = page.getViewport({ scale: 2.0 });
+                        const canvas = document.createElement('canvas');
+                        const context = canvas.getContext('2d');
+                        canvas.height = viewport.height;
+                        canvas.width = viewport.width;
+
+                        await page.render({ canvasContext: context, viewport: viewport }).promise;
+                        uploadedPages.push(canvas.toDataURL('image/png'));
+                    }
+                    fileStatusText.textContent = `已成功載入 PDF，共 ${pdf.numPages} 頁`;
+                    renderPreview();
+                } else if (file.type.startsWith('image/')) {
+                    currentMode = 'image';
+                    docxControls.classList.add('hidden');
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        uploadedPages.push(e.target.result);
+                        fileStatusText.textContent = `已載入圖片：${file.name}`;
+                        renderPreview();
+                    };
+                    reader.onerror = () => {
+                        fileStatus.classList.remove('text-emerald-600');
+                        fileStatus.classList.add('text-red-600');
+                        fileStatusText.textContent = '圖片讀取失敗，請重新上傳。';
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    throw new Error('不支援此檔案格式，請上傳 .docx、.pdf 或圖片檔。');
+                }
+            } catch (err) {
+                console.error(err);
+                fileStatus.classList.remove('text-emerald-600');
+                fileStatus.classList.add('text-red-600');
+                fileStatusText.textContent = `⚠️ 解析失敗：${err.message || err}`;
+            }
+        }
+
+        // 一鍵自動格式健檢與校正功能
+        function showAutoResult(messages, isWarning = false) {
+            autoCheckResult.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-amber-50', 'border-amber-200', 'text-amber-800');
+            if (isWarning) {
+                autoCheckResult.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+            } else {
+                autoCheckResult.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+            }
+            autoCheckResult.innerHTML = messages.map(m => `<div>${m}</div>`).join('');
+        }
+
+        function runFixHeader() {
+            if (currentMode === 'docx' && uploadedDocxHtml) {
+                uploadedDocxHtml = cleanDocxHeader(uploadedDocxHtml);
+                renderPreview();
+                return '✅ 已重新清除 Word 舊表頭並重繪標準欄位。';
+            }
+            renderPreview();
+            return '✅ 已重新套用標準表頭（若為 PDF/圖片，請用滑桿調整上方/右側白色遮罩）。';
+        }
+
+        function runFixVertical() {
+            document.getElementById('headerPosition').value = 'right';
+            document.getElementById('docxWritingMode').value = 'vertical-rl';
+            document.getElementById('docxLineHeight').value = '1.8';
+            document.getElementById('docxLetterSpacing').value = '1';
+            updateLabels();
+            renderPreview();
+            return '✅ 已切換為「直書模式 + 右側直式表頭 + 注音適合行距 (1.8)」。';
+        }
+
+        function runCheckSections() {
+            if (currentMode !== 'docx' || !uploadedDocxHtml) {
+                return 'ℹ️ 請先上傳 Word (.docx) 檔以自動掃描大題題號。';
+            }
+            const temp = document.createElement('div');
+            temp.innerHTML = uploadedDocxHtml;
+            temp.querySelectorAll('p, li, tr').forEach(el => {
+                el.style.breakInside = 'avoid';
+                el.style.pageBreakInside = 'avoid';
+            });
+            uploadedDocxHtml = temp.innerHTML;
+            renderPreview();
+
+            const text = temp.textContent || '';
+            const matches = text.match(/[一二三四五六七八九十]+、/g) || [];
+            const unique = [...new Set(matches)];
+            return unique.length
+                ? `✅ 已套用防拆頁樣式，偵測到大題：${unique.join(' ')}（共 ${unique.length} 大題）。`
+                : '⚠️ 已套用防拆頁樣式，但未偵測到「一、二、…」等大題題號。';
+        }
+
+        function runFixSpacing() {
+            document.getElementById('docxLineHeight').value = '2.0';
+            document.getElementById('docxLetterSpacing').value = '1.5';
+            if (currentMode === 'docx' && uploadedDocxHtml) {
+                uploadedDocxHtml = uploadedDocxHtml
+                    .replace(/\(\s*\)/g, '(　　)')
+                    .replace(/（\s*）/g, '（　　）');
+            }
+            updateLabels();
+            renderPreview();
+            return '✅ 已拉寬作答括號並加大行距 (2.0) 與字距 (1.5px)。';
+        }
+
+        function runCheckScore() {
+            if (currentMode !== 'docx' || !uploadedDocxHtml) {
+                return 'ℹ️ 請先上傳 Word (.docx) 檔以自動驗算配分。';
+            }
+            const temp = document.createElement('div');
+            temp.innerHTML = uploadedDocxHtml;
+            const text = temp.textContent || '';
+            const matches = [...text.matchAll(/共\s*(\d+)\s*分/g)];
+            if (matches.length === 0) {
+                return '⚠️ 未偵測到「共 X 分」字樣，請手動確認各題配分。';
+            }
+            const scores = matches.map(m => parseInt(m[1], 10));
+            const total = scores.reduce((a, b) => a + b, 0);
+            const detail = scores.join(' + ');
+            if (total === 100) {
+                return `✅ 配分驗算正確：${detail} = 100 分！`;
+            }
+            return `⚠️ 配分總和為 ${total} 分（${detail}），與 100 分不符，請檢查！`;
+        }
+
+        // 自動為各大題底下的題目補上 1 2 3 純數字小題題號（不含黑點）
+        function runAddQuestionNumbers() {
+            if (currentMode !== 'docx' || !uploadedDocxHtml) {
+                return 'ℹ️ 請先上傳 Word (.docx) 檔以自動補上題號。';
+            }
+            const temp = document.createElement('div');
+            temp.innerHTML = uploadedDocxHtml;
+            let qNum = 0;
+            let addedCount = 0;
+            const sectionRegex = /^[一二三四五六七八九十]+、/;
+            const alreadyNumbered = /^\s*(\d+[\.\、．\s]|[①②③④⑤⑥⑦⑧⑨⑩])/;
+
+            Array.from(temp.querySelectorAll('p')).forEach(p => {
+                const txt = (p.textContent || '').trim();
+                if (!txt) return;
+                // 遇到新的大題標題就重置題號
+                if (sectionRegex.test(txt)) {
+                    qNum = 0;
+                    return;
+                }
+                // 忽略已經有題號的段落
+                if (alreadyNumbered.test(txt)) return;
+                // 忽略看起來像「選字填寫」的提示字列（短字且不含括號與句號）
+                if (!txt.includes('(') && !txt.includes('（') && !txt.includes('。') && !txt.includes('？') && txt.length < 18) return;
+
+                // 若為題目行（包含作答括號、問號或句號），自動在開頭補上純數字題號
+                if (txt.includes('(') || txt.includes('（') || txt.includes('。') || txt.includes('？')) {
+                    qNum++;
+                    addedCount++;
+                    const numSpan = document.createElement('span');
+                    numSpan.className = 'font-bold mr-1';
+                    numSpan.textContent = `${qNum} `;
+                    p.insertBefore(numSpan, p.firstChild);
+                }
+            });
+
+            uploadedDocxHtml = temp.innerHTML;
+            renderPreview();
+            return addedCount > 0
+                ? `✅ 已自動幫你補上 ${addedCount} 個純數字小題題號！`
+                : 'ℹ️ 未找到需要補號的題目行（可能已有題號）。';
+        }
+
+        // 自動為「選擇題」大題補上選項號碼 ① ② ③ ④
+        function runAddOptionNumbers() {
+            if (currentMode !== 'docx' || !uploadedDocxHtml) {
+                return 'ℹ️ 請先上傳 Word (.docx) 檔以自動補上選擇題選項號碼。';
+            }
+            const temp = document.createElement('div');
+            temp.innerHTML = uploadedDocxHtml;
+            let inChoiceSection = false;
+            let updatedCount = 0;
+            const circled = ['①', '②', '③', '④'];
+            const sectionRegex = /^[一二三四五六七八九十]+、/;
+
+            Array.from(temp.querySelectorAll('p')).forEach(p => {
+                const txt = (p.textContent || '').trim();
+                if (!txt) return;
+
+                if (sectionRegex.test(txt)) {
+                    inChoiceSection = txt.includes('選擇');
+                    return;
+                }
+                if (!inChoiceSection) return;
+                // 若已經有選項符號則略過
+                if (/[①②③④]/.test(txt)) return;
+
+                // 取得題幹後的選項區塊（優先尋找「：」「？」「意思是」後面的多個空格）
+                let html = p.innerHTML;
+                const splitMatch = html.match(/^(.*?[：？?]|.*?意思是)(?:\s|&nbsp;|&emsp;|　)+(.+)$/);
+                if (!splitMatch) return;
+
+                const stem = splitMatch[1];
+                const optsStr = splitMatch[2].trim();
+                if (!optsStr) return;
+
+                // 若選項之間有空白分隔，且剛好為 2~4 組，直接依序加上 ① ② ③ ④
+                const spaceParts = optsStr.split(/(?:\s|&nbsp;|&emsp;|　)+/).filter(Boolean);
+                if (spaceParts.length >= 2 && spaceParts.length <= 4) {
+                    const numbered = spaceParts.map((part, idx) => `${circled[idx] || ''}${part}`).join('　');
+                    p.innerHTML = `${stem}　${numbered}`;
+                    updatedCount++;
+                } else {
+                    // 否則先在選項開頭補上 ①，方便使用者搭配快輸鍵盤補完 ② ③ ④
+                    p.innerHTML = `${stem}　①${optsStr}`;
+                    updatedCount++;
+                }
+            });
+
+            uploadedDocxHtml = temp.innerHTML;
+            renderPreview();
+            return updatedCount > 0
+                ? `✅ 已為 ${updatedCount} 題選擇題自動補上選項號碼！`
+                : 'ℹ️ 未偵測到需要補選項號碼的選擇題。';
+        }
+
+        // 自動對齊已有 ① ② ③ ④ 的選擇題選項（依長度自動排成 4 欄 / 2 欄 / 直列）
+        function runAlignOptionNumbers() {
+            if (currentMode !== 'docx' || !uploadedDocxHtml) {
+                return 'ℹ️ 請先上傳 Word (.docx) 檔以自動對齊選擇題選項。';
+            }
+            const temp = document.createElement('div');
+            temp.innerHTML = uploadedDocxHtml;
+            let alignedCount = 0;
+
+            Array.from(temp.querySelectorAll('p')).forEach(p => {
+                // 若已經對齊過則略過
+                if (p.querySelector('.opt-grid')) return;
+                const html = p.innerHTML;
+                // 必須同時包含 ① 和 ② 才視為可對齊的選擇題選項
+                if (!html.includes('①') || !html.includes('②')) return;
+
+                const idx1 = html.indexOf('①');
+                if (idx1 < 0) return;
+
+                const stemHtml = html.slice(0, idx1).trim();
+                const optsRaw = html.slice(idx1);
+
+                // 依 ①②③④ 切分選項
+                const parts = optsRaw.split(/(?=[①②③④])/).map(s => s.trim()).filter(Boolean);
+                if (parts.length < 2) return;
+
+                // 計算最長選項的純文字長度
+                const maxLen = Math.max(...parts.map(pt => pt.replace(/<[^>]+>/g, '').trim().length));
+
+                let gridClass = 'grid grid-cols-1 gap-y-0.5 mt-1 pl-6';
+                if (maxLen <= 6) {
+                    gridClass = 'grid grid-cols-4 gap-x-2 gap-y-1 mt-1 pl-6';
+                } else if (maxLen <= 12) {
+                    gridClass = 'grid grid-cols-2 gap-x-4 gap-y-1 mt-1 pl-6';
+                }
+
+                const optItems = parts.map(opt => `<span class="inline-block">${opt}</span>`).join('');
+                p.innerHTML = `${stemHtml}<div class="opt-grid ${gridClass}">${optItems}</div>`;
+                alignedCount++;
+            });
+
+            uploadedDocxHtml = temp.innerHTML;
+            renderPreview();
+            return alignedCount > 0
+                ? `✅ 已自動對齊 ${alignedCount} 題選擇題的選項（短選項 4 欄、中選項 2 欄、長選項直列）！`
+                : 'ℹ️ 未偵測到包含 ①②③④ 的選擇題，請確認選項號碼是否已輸入。';
+        }
+
+        // 綁定健檢按鈕事件
+        const btnFixHeader = document.getElementById('btnFixHeader');
+        if (btnFixHeader) btnFixHeader.addEventListener('click', () => showAutoResult([runFixHeader()]));
+
+        const btnFixVertical = document.getElementById('btnFixVertical');
+        if (btnFixVertical) btnFixVertical.addEventListener('click', () => showAutoResult([runFixVertical()]));
+
+        const btnCheckSections = document.getElementById('btnCheckSections');
+        if (btnCheckSections) btnCheckSections.addEventListener('click', () => showAutoResult([runCheckSections()]));
+
+        const btnFixSpacing = document.getElementById('btnFixSpacing');
+        if (btnFixSpacing) btnFixSpacing.addEventListener('click', () => showAutoResult([runFixSpacing()]));
+
+        const btnCheckScore = document.getElementById('btnCheckScore');
+        if (btnCheckScore) {
+            btnCheckScore.addEventListener('click', () => {
+                const msg = runCheckScore();
+                showAutoResult([msg], msg.startsWith('⚠️'));
+            });
+        }
+
+        const btnAddNumbers = document.getElementById('btnAddNumbers');
+        if (btnAddNumbers) {
+            btnAddNumbers.addEventListener('click', () => {
+                showAutoResult([runAddQuestionNumbers()]);
+            });
+        }
+
+        const btnAddOptions = document.getElementById('btnAddOptions');
+        if (btnAddOptions) {
+            btnAddOptions.addEventListener('click', () => {
+                showAutoResult([runAddOptionNumbers()]);
+            });
+        }
+
+        const btnAlignOptions = document.getElementById('btnAlignOptions');
+        if (btnAlignOptions) {
+            btnAlignOptions.addEventListener('click', () => {
+                showAutoResult([runAlignOptionNumbers()]);
+            });
+        }
+
+        const btnCheckAll = document.getElementById('btnCheckAll');
+        if (btnCheckAll) {
+            btnCheckAll.addEventListener('click', () => {
+                const results = [
+                    runFixHeader(),
+                    runCheckSections(),
+                    runFixSpacing(),
+                    runCheckScore()
+                ];
+                showAutoResult(results, results.some(r => r.startsWith('⚠️')));
+            });
+        }
+
+        const bopomofoPad = document.getElementById('bopomofoPad');
+        if (bopomofoPad) {
+            bopomofoSymbols.forEach(sym => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = sym === '　' ? '空格' : sym;
+                btn.className = 'text-xs font-semibold py-1.5 rounded bg-white border border-slate-200 hover:bg-amber-100 hover:border-amber-400 active:scale-95 transition cursor-pointer exam-font';
+                // 使用 mousedown 並 preventDefault，避免點擊按鈕時右側編輯區的游標焦點跑掉
+                btn.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    document.execCommand('insertText', false, sym);
+                });
+                bopomofoPad.appendChild(btn);
+            });
+        }
+
+        // 類似 Word 的「反白選取文字放大 / 縮小 / 粗體 / 底線 / 重設」
+        function adjustSelectionFontSize(deltaPt) {
+            const sel = window.getSelection();
+            if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+            const range = sel.getRangeAt(0);
+            const common = range.commonAncestorContainer;
+            const host = common.nodeType === 1 ? common : common.parentNode;
+            if (!host || !host.closest('.docx-content')) return;
+
+            // 取得目前選取文字的字體大小 (px -> pt)
+            const computedPx = parseFloat(window.getComputedStyle(host).fontSize) || 18.67;
+            const currentPt = computedPx * 0.75;
+            const newPt = Math.max(8, Math.min(48, Math.round((currentPt + deltaPt) * 2) / 2));
+
+            const span = document.createElement('span');
+            span.style.fontSize = `${newPt}pt`;
+            try {
+                const contents = range.extractContents();
+                // 清除內部巢狀的 fontSize，避免多層疊加造成大小錯亂
+                contents.querySelectorAll('[style*="font-size"]').forEach(el => {
+                    el.style.fontSize = '';
+                });
+                span.appendChild(contents);
+                range.insertNode(span);
+                // 重新選取剛調整完的 span，方便使用者連續點擊放大/縮小
+                sel.removeAllRanges();
+                const newRange = document.createRange();
+                newRange.selectNodeContents(span);
+                sel.addRange(newRange);
+            } catch (err) {
+                console.warn('無法調整跨區塊選取字體大小:', err);
+            }
+
+            // 同步更新 Word HTML 內容
+            const allContents = previewContainer.querySelectorAll('.docx-content');
+            uploadedDocxHtml = Array.from(allContents).map(el => el.innerHTML).join('');
+        }
+
+        function bindSelectionTool(id, handler) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault(); // 保留反白選取狀態
+                handler();
+            });
+        }
+
+        bindSelectionTool('btnSelGrow', () => adjustSelectionFontSize(2));
+        bindSelectionTool('btnSelShrink', () => adjustSelectionFontSize(-2));
+        bindSelectionTool('btnSelBold', () => {
+            document.execCommand('bold', false, null);
+            const allContents = previewContainer.querySelectorAll('.docx-content');
+            uploadedDocxHtml = Array.from(allContents).map(el => el.innerHTML).join('');
+        });
+        bindSelectionTool('btnSelUnderline', () => {
+            document.execCommand('underline', false, null);
+            const allContents = previewContainer.querySelectorAll('.docx-content');
+            uploadedDocxHtml = Array.from(allContents).map(el => el.innerHTML).join('');
+        });
+        bindSelectionTool('btnSelReset', () => {
+            document.execCommand('removeFormat', false, null);
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+                const container = sel.getRangeAt(0).commonAncestorContainer;
+                const el = container.nodeType === 1 ? container : container.parentNode;
+                if (el && el.style && el.closest('.docx-content') && !el.classList.contains('docx-content')) {
+                    el.style.fontSize = '';
+                }
+            }
+            const allContents = previewContainer.querySelectorAll('.docx-content');
+            uploadedDocxHtml = Array.from(allContents).map(el => el.innerHTML).join('');
+        });
+
+        // 產生頂部橫式表頭 HTML（無班級外框，班級座號姓名靠下方橫線對齊）
+        function getTopHeaderHTML() {
+            const school = document.getElementById('schoolName').value;
+            const semester = document.getElementById('semester').value;
+            const subject = document.getElementById('subject').value;
+            const title = document.getElementById('examTitle').value;
+            const grade = document.getElementById('grade').value;
+
+            return `
+                <div class="exam-font border-b-2 border-black pb-2 mb-3 text-slate-900">
+                    <div class="text-xl font-bold tracking-wider">${school} ${semester}</div>
+                    <div class="flex flex-wrap items-baseline justify-between gap-2 mt-1">
+                        <div class="text-base font-semibold">${subject} ｜ ${title}</div>
+                        <div class="text-sm">${grade} ____ 班　座號：____　姓名：<span class="inline-block border-b border-slate-700 w-36 align-baseline">&nbsp;</span></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 產生右側直式表頭 HTML（無班級外框）
+        function getRightHeaderHTML() {
+            const school = document.getElementById('schoolName').value;
+            const semester = document.getElementById('semester').value;
+            const subject = document.getElementById('subject').value;
+            const title = document.getElementById('examTitle').value;
+            const grade = document.getElementById('grade').value;
+
+            return `
+                <div class="exam-font h-full border-l-2 border-black pl-3 ml-4 flex flex-col justify-between text-slate-900" style="writing-mode: vertical-rl; text-orientation: upright;">
+                    <div class="text-lg font-bold tracking-widest">${school} ${semester} ${subject}</div>
+                    <div class="text-sm font-semibold mt-4">${title}</div>
+                    <div class="text-sm mt-auto pt-4">${grade} ____ 班　座號：____　姓名：<span class="inline-block border-l border-slate-700 h-32 align-baseline">&nbsp;</span></div>
+                </div>
+            `;
+        }
+
+        // 產生右側直式表頭 HTML（無班級外框）
+        function getRightHeaderHTML() {
+            const school = document.getElementById('schoolName').value;
+            const semester = document.getElementById('semester').value;
+            const subject = document.getElementById('subject').value;
+            const title = document.getElementById('examTitle').value;
+            const grade = document.getElementById('grade').value;
+
+            return `
+                <div class="exam-font h-full border-l-2 border-black pl-3 ml-4 flex flex-col justify-between text-slate-900" style="writing-mode: vertical-rl; text-orientation: upright;">
+                    <div class="text-lg font-bold tracking-widest">${school} ${semester} ${subject}</div>
+                    <div class="text-sm font-semibold mt-4">${title}</div>
+                    <div class="text-sm mt-auto pt-4">${grade} ____ 班　座號：____　姓名：______________</div>
+                </div>
+            `;
+        }
+
+        // 渲染即時預覽
+        function renderPreview() {
+            const headerPos = document.getElementById('headerPosition').value;
+            const paperSize = document.getElementById('paperSize').value;
+            const cropTop = parseFloat(document.getElementById('cropTop').value) || 0;
+            const cropRight = parseFloat(document.getElementById('cropRight').value) || 0;
+            const scale = (parseFloat(document.getElementById('contentScale').value) || 100) / 100;
+
+            // 尚未上傳檔案時，只更新範例頁表頭
+            if (currentMode === 'empty') {
+                const sampleHeader = document.getElementById('sampleHeader');
+                if (sampleHeader) {
+                    sampleHeader.innerHTML = headerPos === 'top' ? getTopHeaderHTML() : getRightHeaderHTML();
+                }
+                return;
+            }
+
+            previewContainer.innerHTML = '';
+
+            // Word (.docx) 可編輯排版模式（支援自動分頁）
+            if (currentMode === 'docx' && uploadedDocxHtml !== null) {
+                const fontSize = document.getElementById('docxFontSize').value;
+                const lineHeight = document.getElementById('docxLineHeight').value;
+                const letterSpacing = document.getElementById('docxLetterSpacing').value;
+                const textAlign = document.getElementById('docxAlign').value;
+                const writingMode = document.getElementById('docxWritingMode').value;
+                const isVertical = writingMode === 'vertical-rl';
+
+                let sheetDimClass = 'w-[210mm] h-[297mm]';
+                if (paperSize === 'a4-landscape') sheetDimClass = 'w-[297mm] h-[210mm]';
+                if (paperSize === 'b4-landscape') sheetDimClass = 'w-[364mm] h-[257mm]';
+
+                const tempContainer = document.createElement('div');
+                tempContainer.innerHTML = uploadedDocxHtml;
+
+                // 自動將注音聲調（ˊ ˇ ˋ ˙）包上修正樣式，讓直式排版時聲調精準顯示在右側正中間
+                if (isVertical) {
+                    const walker = document.createTreeWalker(tempContainer, NodeFilter.SHOW_TEXT, null);
+                    const textNodes = [];
+                    let n;
+                    while ((n = walker.nextNode())) {
+                        if (/[ˊˇˋ˙]/.test(n.nodeValue)) {
+                            const parent = n.parentNode;
+                            if (parent && parent.classList && (parent.classList.contains('bpmf-tone') || parent.classList.contains('bpmf-neutral'))) {
+                                continue;
+                            }
+                            textNodes.push(n);
+                        }
+                    }
+                    textNodes.forEach(node => {
+                        const val = node.nodeValue;
+                        if (!/[ˊˇˋ˙]/.test(val)) return;
+                        const span = document.createElement('span');
+                        // 先將「注音符號 + ˊ/ˇ/ˋ」配對包裹成 .bpmf-pair，確保聲調絕對定位在該符號右側中間
+                        let replaced = val.replace(/([ㄅ-ㄩ])([ˊˇˋ])/g, '<span class="bpmf-pair"><span class="bpmf-char">$1</span><span class="bpmf-tone">$2</span></span>');
+                        // 若有單獨出現的聲調（例如前面隔了空格），也保留右側偏移樣式
+                        replaced = replaced.replace(/(?<!<span class="bpmf-tone">)([ˊˇˋ])(?!<\/span>)/g, '<span class="bpmf-pair"><span class="bpmf-char">　</span><span class="bpmf-tone">$1</span></span>');
+                        // 輕聲 ˙ 維持在正上方
+                        replaced = replaced.replace(/(˙)/g, '<span class="bpmf-neutral">$1</span>');
+                        span.innerHTML = replaced;
+                        node.parentNode.replaceChild(span, node);
+                    });
+                }
+
+                const blocks = Array.from(tempContainer.children);
+
+                // 如果內容沒有包在標籤裡，直接用單一容器顯示
+                if (blocks.length === 0) {
+                    const sheet = document.createElement('div');
+                    sheet.className = `paper-sheet ${sheetDimClass} p-[10mm] flex ${headerPos === 'right' ? 'flex-row-reverse' : 'flex-col'}`;
+                    const headerDiv = document.createElement('div');
+                    headerDiv.innerHTML = headerPos === 'top' ? getTopHeaderHTML() : getRightHeaderHTML();
+                    sheet.appendChild(headerDiv);
+                    const contentDiv = document.createElement('div');
+                    contentDiv.className = 'docx-content exam-font flex-1';
+                    contentDiv.contentEditable = true;
+                    contentDiv.style.fontSize = `${fontSize}pt`;
+                    contentDiv.style.lineHeight = lineHeight;
+                    contentDiv.style.letterSpacing = `${letterSpacing}px`;
+                    contentDiv.style.textAlign = textAlign;
+                    contentDiv.style.writingMode = writingMode;
+                    if (isVertical) contentDiv.style.textOrientation = 'upright';
+                    contentDiv.innerHTML = uploadedDocxHtml;
+                    sheet.appendChild(contentDiv);
+                    previewContainer.appendChild(sheet);
+                    return;
+                }
+
+                // 同步所有分頁編輯後的 HTML 回 uploadedDocxHtml
+                function syncAllPagesHtml() {
+                    const allContents = previewContainer.querySelectorAll('.docx-content');
+                    uploadedDocxHtml = Array.from(allContents).map(el => el.innerHTML).join('');
+                }
+
+                // 建立單一考卷頁面
+                function createDocxPage(pageIdx) {
+                    const sheet = document.createElement('div');
+                    sheet.className = `paper-sheet ${sheetDimClass} p-[10mm] flex ${headerPos === 'right' ? 'flex-row-reverse' : 'flex-col'}`;
+                    // 直接設定明確的紙張尺寸，確保瀏覽器在分頁計算與列印時不會失準
+                    if (paperSize === 'a4-landscape') {
+                        sheet.style.width = '297mm';
+                        sheet.style.height = '210mm';
+                    } else if (paperSize === 'b4-landscape') {
+                        sheet.style.width = '364mm';
+                        sheet.style.height = '257mm';
+                    } else {
+                        sheet.style.width = '210mm';
+                        sheet.style.height = '297mm';
+                    }
+
+                    const headerDiv = document.createElement('div');
+                    headerDiv.style.flexShrink = '0';
+                    if (pageIdx === 0) {
+                        headerDiv.innerHTML = headerPos === 'top' ? getTopHeaderHTML() : getRightHeaderHTML();
+                    } else {
+                        const school = document.getElementById('schoolName').value;
+                        const subject = document.getElementById('subject').value;
+                        if (headerPos === 'top') {
+                            headerDiv.innerHTML = `<div class="text-right text-xs exam-font border-b border-slate-300 pb-1 mb-2 text-slate-600">${school} ${subject} — 第 ${pageIdx + 1} 頁</div>`;
+                        } else {
+                            headerDiv.innerHTML = `<div class="h-full w-8 border-l border-slate-300 pl-1 ml-2 text-xs exam-font text-slate-500 flex items-start justify-center py-2" style="writing-mode: vertical-rl; text-orientation: upright;">第 ${pageIdx + 1} 頁</div>`;
+                        }
+                    }
+                    sheet.appendChild(headerDiv);
+
+                    const contentDiv = document.createElement('div');
+                    contentDiv.className = 'docx-content exam-font flex-1 min-h-0 min-w-0 overflow-hidden';
+                    contentDiv.contentEditable = true;
+                    contentDiv.style.fontSize = `${fontSize}pt`;
+                    contentDiv.style.lineHeight = lineHeight;
+                    contentDiv.style.letterSpacing = `${letterSpacing}px`;
+                    contentDiv.style.textAlign = textAlign;
+                    contentDiv.style.writingMode = writingMode;
+                    if (isVertical) {
+                        contentDiv.style.textOrientation = 'upright';
+                    }
+                    contentDiv.addEventListener('input', syncAllPagesHtml);
+                    sheet.appendChild(contentDiv);
+
+                    previewContainer.appendChild(sheet);
+                    // 計算內容區實際可用的最大高度與寬度（扣除上下/左右 padding 與表頭）
+                    const sheetRect = sheet.getBoundingClientRect();
+                    const headerRect = headerDiv.getBoundingClientRect();
+                    const paddingPx = (10 * 96) / 25.4; // 10mm 轉為 px
+                    const maxHeightPx = headerPos === 'top'
+                        ? (sheetRect.height - paddingPx * 2 - headerRect.height - 8)
+                        : (sheetRect.height - paddingPx * 2 - 4);
+                    const maxWidthPx = headerPos === 'right'
+                        ? (sheetRect.width - paddingPx * 2 - headerRect.width - 8)
+                        : (sheetRect.width - paddingPx * 2 - 4);
+
+                    if (isVertical) {
+                        contentDiv.style.maxWidth = `${Math.max(100, maxWidthPx)}px`;
+                        contentDiv.style.height = `${Math.max(100, maxHeightPx)}px`;
+                    } else {
+                        contentDiv.style.maxHeight = `${Math.max(100, maxHeightPx)}px`;
+                    }
+
+                    return { sheet, contentDiv, maxHeightPx, maxWidthPx };
+                }
+
+                // 開始逐一塞入區塊並自動換頁
+                let pageIdx = 0;
+                let pageObj = createDocxPage(pageIdx);
+
+                blocks.forEach((block) => {
+                    const clone = block.cloneNode(true);
+                    pageObj.contentDiv.appendChild(clone);
+
+                    const isOverflow = isVertical
+                        ? pageObj.contentDiv.scrollWidth > pageObj.maxWidthPx + 2
+                        : pageObj.contentDiv.scrollHeight > pageObj.maxHeightPx + 2;
+
+                    // 若超出且當前頁面已經有超過 1 個元素，就搬到下一頁
+                    if (isOverflow && pageObj.contentDiv.children.length > 1) {
+                        pageObj.contentDiv.removeChild(clone);
+                        pageIdx++;
+                        pageObj = createDocxPage(pageIdx);
+                        pageObj.contentDiv.appendChild(clone);
+                    }
+                });
+                return;
+            }
+
+            let sizeClass = 'w-[210mm] min-h-[297mm]';
+            if (paperSize === 'a4-landscape') sizeClass = 'w-[297mm] min-h-[210mm]';
+            if (paperSize === 'b4-landscape') sizeClass = 'w-[364mm] min-h-[257mm]';
+
+            // PDF / 圖片 安全覆蓋模式
+            uploadedPages.forEach((imgSrc, idx) => {
+                const sheet = document.createElement('div');
+                sheet.className = `paper-sheet ${sizeClass} p-[8mm] flex ${headerPos === 'right' ? 'flex-row-reverse' : 'flex-col'}`;
+
+                const headerDiv = document.createElement('div');
+                if (idx === 0) {
+                    headerDiv.innerHTML = headerPos === 'top' ? getTopHeaderHTML() : getRightHeaderHTML();
+                } else {
+                    if (headerPos === 'top') {
+                        headerDiv.innerHTML = `<div class="text-right text-xs exam-font border-b border-slate-300 pb-1 mb-2 text-slate-600">${document.getElementById('schoolName').value} ${document.getElementById('subject').value} — 第 ${idx + 1} 頁</div>`;
+                    }
+                }
+                sheet.appendChild(headerDiv);
+
+                const contentWrapper = document.createElement('div');
+                contentWrapper.className = 'flex-1 relative overflow-hidden flex items-center justify-center bg-white';
+
+                const maskTop = document.createElement('div');
+                maskTop.className = 'absolute top-0 left-0 right-0 bg-white z-10 pointer-events-none';
+                maskTop.style.height = `${cropTop}%`;
+
+                const maskRight = document.createElement('div');
+                maskRight.className = 'absolute top-0 bottom-0 right-0 bg-white z-10 pointer-events-none';
+                maskRight.style.width = `${cropRight}%`;
+
+                const img = document.createElement('img');
+                img.src = imgSrc;
+                img.className = 'max-w-full max-h-full object-contain transition-transform duration-150';
+                img.style.transform = `scale(${scale}) rotate(${currentRotation}deg)`;
+
+                contentWrapper.appendChild(img);
+                contentWrapper.appendChild(maskTop);
+                contentWrapper.appendChild(maskRight);
+                sheet.appendChild(contentWrapper);
+
+                previewContainer.appendChild(sheet);
+            });
+        }
+
+        // 初始化
+        updateLabels();
+        renderPreview();
+    </script>
+</body>
+</html>
