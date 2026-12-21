@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多音字魔法屋 - 國小四年級互動學習與學習單</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: 芫荽 (Iansui) 繁體中文硬筆楷書字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" rel="stylesheet">
+    <!-- 引入 FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* 基礎字體與無障礙閱讀優化 (全面套用芫荽字體，取消粗體避免筆畫糊在一起，並放大基準字體) */
+        html {
+            font-size: 18px;
+        }
+        body, button, input, select, textarea {
+            font-family: 'Iansui', "BiauKai", "DFKai-SB", "標楷體", sans-serif !important;
+            font-weight: 400 !important;
+        }
+
+        /* 覆寫 Tailwind 粗體類別，保持芫荽字體筆畫清晰分明 */
+        .font-bold, .font-black, .font-semibold, .font-medium {
+            font-weight: 400 !important;
+        }
+
+        body {
+            background-color: #FEF9F3; /* 柔和米黃色背景，減少視覺眩光與閱讀疲勞 */
+            color: #1A202C;
+            line-height: 1.9;
+        }
+
+        /* 注音符號排版優化 (直式注音在國字右側) */
+        .bopomofo-word {
+            display: inline-flex;
+            align-items: center;
+            margin: 0 3px;
+            vertical-align: middle;
+        }
+        .char-text {
+            font-size: 1.85rem;
+            line-height: 1.25;
+        }
+        .zhuyin-box {
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.85rem;
+            line-height: 1.05;
+            margin-left: 3px;
+            color: #4A5568;
+            position: relative;
+            min-width: 16px;
+        }
+        /* 輕聲點在上方 */
+        .tone-neutral {
+            position: absolute;
+            top: -9px;
+            font-size: 0.85rem;
+        }
+        /* 二三四聲在右側 */
+        .tone-mark {
+            position: absolute;
+            right: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.85rem;
+        }
+
+        /* 隱藏注音模式 */
+        body.hide-zhuyin .zhuyin-box {
+            display: none;
+        }
+
+        /* 獨立直式注音排版 (用於字卡大注音、口訣、測驗選項、學習單) */
+        .v-zhuyin {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.05;
+            position: relative;
+            vertical-align: middle;
+            padding-right: 0.6em;
+            margin: 0 3px;
+        }
+        .v-zhuyin .v-tone {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.82em;
+        }
+        .v-zhuyin .v-neutral {
+            position: absolute;
+            top: -0.45em;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.82em;
+        }
+
+        /* 目標多音字高亮 */
+        .highlight-a {
+            color: #D97706; /* 琥珀橘 */
+            background-color: #FEF3C7;
+            padding: 2px 6px;
+            border-radius: 8px;
+            border-bottom: 3px solid #F59E0B;
+        }
+        .highlight-b {
+            color: #2563EB; /* 寶石藍 */
+            background-color: #DBEAFE;
+            padding: 2px 6px;
+            border-radius: 8px;
+            border-bottom: 3px solid #3B82F6;
+        }
+
+        /* 卡片翻轉與彈跳動畫 */
+        .btn-bounce:active {
+            transform: scale(0.95);
+        }
+        
+        /* 列印專用樣式 (學習單模式) */
+        @media print {
+            body {
+                background-color: #FFFFFF !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #worksheet-section {
+                display: block !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .print-break {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 (列印時隱藏) -->
+    <header class="no-print bg-white shadow-md sticky top-0 z-50 border-b-4 border-amber-400">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+            <!-- 標題區 -->
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 bg-amber-400 rounded-2xl flex items-center justify-center text-white text-2xl shadow-sm">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black text-gray-800 tracking-wide">多音字魔法屋</h1>
+                    <p class="text-xs sm:text-sm text-gray-500 font-medium">國小四年級・多感官互動學習</p>
+                </div>
+            </div>
+
+            <!-- 輔助功能與模式切換 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- 注音顯示切換 (適合不同程度學障生調整) -->
+                <button id="toggle-zhuyin-btn" onclick="toggleZhuyin()" class="btn-bounce flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-sm border-2 border-emerald-300 hover:bg-emerald-200 transition">
+                    <i class="fa-solid fa-eye"></i>
+                    <span id="zhuyin-btn-text">注音：顯示中</span>
+                </button>
+
+                <!-- 分頁切換按鈕 -->
+                <nav class="flex bg-gray-100 p-1 rounded-2xl border border-gray-200">
+                    <button onclick="switchTab('learn')" id="tab-learn" class="tab-btn px-4 py-2 rounded-xl font-bold text-sm sm:text-base bg-amber-500 text-white shadow transition">
+                        <i class="fa-solid fa-book-open mr-1"></i>字卡學習
+                    </button>
+                    <button onclick="switchTab('quiz')" id="tab-quiz" class="tab-btn px-4 py-2 rounded-xl font-bold text-sm sm:text-base text-gray-600 hover:text-gray-900 transition">
+                        <i class="fa-solid fa-gamepad mr-1"></i>闖關測驗
+                    </button>
+                    <button onclick="switchTab('worksheet')" id="tab-worksheet" class="tab-btn px-4 py-2 rounded-xl font-bold text-sm sm:text-base text-gray-600 hover:text-gray-900 transition">
+                        <i class="fa-solid fa-print mr-1"></i>紙本學習單
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6">
+
+        <!-- ================= 1. 互動字卡學習區 ================= -->
+        <section id="learn-section" class="space-y-6">
+            <!-- 學習提示小幫手 -->
+            <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm">
+                <div class="flex items-center gap-3">
+                    <span class="text-3xl">💡</span>
+                    <p class="text-base sm:text-lg font-bold text-amber-900">
+                        點選下方的國字卡片，聽聽看它們有哪兩種不同的聲音！記得看清楚「意思」喔！
+                    </p>
+                </div>
+                <button onclick="speakText('點選下方的國字卡片，聽聽看它們有哪兩種不同的聲音！')" class="btn-bounce shrink-0 w-12 h-12 rounded-full bg-amber-400 text-white flex items-center justify-center text-xl shadow hover:bg-amber-500" title="朗讀提示">
+                    <i class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+
+            <!-- 8個多音字選擇器 (大按鈕設計，方便觸控，一排4個或8個) -->
+            <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-3" id="char-selector">
+                <!-- 由 JS 動態生成 8 個字卡按鈕 -->
+            </div>
+
+            <!-- 當前多音字詳細學習卡片 -->
+            <div id="char-detail-card" class="bg-white rounded-3xl shadow-lg border-4 border-gray-100 overflow-hidden transition-all">
+                <!-- 卡片頂部：大國字展示 -->
+                <div class="bg-gradient-to-r from-amber-100 via-orange-50 to-blue-100 p-6 text-center border-b-2 border-gray-100 relative">
+                    <div class="inline-block bg-white px-10 py-5 rounded-3xl shadow-md border-2 border-gray-200">
+                        <span id="current-main-char" class="text-7xl sm:text-8xl text-gray-800">教</span>
+                    </div>
+                    <div class="mt-4">
+                        <p id="current-tip" class="text-lg sm:text-xl text-gray-800 bg-white/90 inline-block px-5 py-2.5 rounded-2xl shadow-sm leading-relaxed">
+                            ✨ 記憶小口訣載入中...
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 雙讀音對照區 (左右並排，顏色編碼區隔) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 divide-y-2 md:divide-y-0 md:divide-x-2 divide-gray-100">
+                    
+                    <!-- 讀音 A (琥珀橘主題) -->
+                    <div class="p-6 sm:p-8 bg-amber-50/40 space-y-5">
+                        <div class="flex items-center justify-between">
+                            <span class="px-4 py-1.5 bg-amber-500 text-white rounded-full text-base tracking-wider">讀音一</span>
+                            <button id="speak-a-btn" class="btn-bounce flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl shadow-md text-lg">
+                                <i class="fa-solid fa-volume-high"></i> 聽讀音
+                            </button>
+                        </div>
+
+                        <!-- 大注音與意思 -->
+                        <div class="flex items-center gap-4 bg-white p-4 rounded-2xl border-2 border-amber-200 shadow-sm">
+                            <div id="zhuyin-a-display" class="text-3xl sm:text-4xl text-amber-600 px-4 py-2 bg-amber-100 rounded-xl min-w-[5rem] flex items-center justify-center">
+                                ㄐㄧㄠ
+                            </div>
+                            <div>
+                                <div class="text-sm text-gray-500">代表意思</div>
+                                <div id="meaning-a" class="text-xl sm:text-2xl text-gray-800">把知識傳授給別人</div>
+                            </div>
+                        </div>
+
+                        <!-- 常見語詞 -->
+                        <div>
+                            <div class="text-base text-gray-500 mb-2"><i class="fa-solid fa-tags mr-1 text-amber-500"></i>常見語詞（點一點聽聲音）：</div>
+                            <div id="words-a" class="flex flex-wrap gap-2">
+                                <!-- 語詞按鈕由 JS 生成 -->
+                            </div>
+                        </div>
+
+                        <!-- 課本例句 -->
+                        <div class="bg-white p-5 rounded-2xl border-2 border-amber-200 shadow-sm space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-base text-amber-700"><i class="fa-solid fa-quote-left mr-1"></i>課本例句</span>
+                                <button id="speak-sent-a" class="btn-bounce px-4 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl text-base">
+                                    <i class="fa-solid fa-play mr-1"></i>念整句
+                                </button>
+                            </div>
+                            <div id="sentence-a" class="pt-1 leading-loose">
+                                <!-- 帶注音例句由 JS 生成 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 讀音 B (寶石藍主題) -->
+                    <div class="p-6 sm:p-8 bg-blue-50/40 space-y-5">
+                        <div class="flex items-center justify-between">
+                            <span class="px-4 py-1.5 bg-blue-500 text-white rounded-full text-base tracking-wider">讀音二</span>
+                            <button id="speak-b-btn" class="btn-bounce flex items-center gap-2 px-5 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-2xl shadow-md text-lg">
+                                <i class="fa-solid fa-volume-high"></i> 聽讀音
+                            </button>
+                        </div>
+
+                        <!-- 大注音與意思 -->
+                        <div class="flex items-center gap-4 bg-white p-4 rounded-2xl border-2 border-blue-200 shadow-sm">
+                            <div id="zhuyin-b-display" class="text-3xl sm:text-4xl text-blue-600 px-4 py-2 bg-blue-100 rounded-xl min-w-[5rem] flex items-center justify-center">
+                                ㄐㄧㄠˋ
+                            </div>
+                            <div>
+                                <div class="text-sm text-gray-500">代表意思</div>
+                                <div id="meaning-b" class="text-xl sm:text-2xl text-gray-800">指導、訓誨或場所名稱</div>
+                            </div>
+                        </div>
+
+                        <!-- 常見語詞 -->
+                        <div>
+                            <div class="text-base text-gray-500 mb-2"><i class="fa-solid fa-tags mr-1 text-blue-500"></i>常見語詞（點一點聽聲音）：</div>
+                            <div id="words-b" class="flex flex-wrap gap-2">
+                                <!-- 語詞按鈕由 JS 生成 -->
+                            </div>
+                        </div>
+
+                        <!-- 課本例句 -->
+                        <div class="bg-white p-5 rounded-2xl border-2 border-blue-200 shadow-sm space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-base text-blue-700"><i class="fa-solid fa-quote-left mr-1"></i>課本例句</span>
+                                <button id="speak-sent-b" class="btn-bounce px-4 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-xl text-base">
+                                    <i class="fa-solid fa-play mr-1"></i>念整句
+                                </button>
+                            </div>
+                            <div id="sentence-b" class="pt-1 leading-loose">
+                                <!-- 帶注音例句由 JS 生成 -->
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 2. 互動闖關測驗區 ================= -->
+        <section id="quiz-section" class="hidden space-y-6">
+            <!-- 測驗字卡篩選器 -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-indigo-100 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 text-indigo-900 text-lg">
+                        <i class="fa-solid fa-filter text-indigo-500"></i>
+                        <span>選擇要挑戰的字卡（已選 <span id="selected-char-count" class="text-indigo-600">8</span> 個字，共 <span id="selected-q-count" class="text-indigo-600">16</span> 題）：</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="toggleAllQuizChars(true)" class="btn-bounce px-3 py-1 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-xl text-sm border border-indigo-300">
+                            全選（8字）
+                        </button>
+                        <button onclick="toggleAllQuizChars(false)" class="btn-bounce px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm border border-gray-300">
+                            全部取消
+                        </button>
+                    </div>
+                </div>
+                <div id="quiz-char-filter" class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                    <!-- 由 JS 動態生成 8 個可勾選的字卡按鈕 -->
+                </div>
+                <div id="quiz-filter-warning" class="hidden text-rose-600 text-base bg-rose-50 px-3 py-2 rounded-xl border border-rose-200">
+                    <i class="fa-solid fa-circle-exclamation mr-1"></i>請至少勾選 1 個國字才能開始測驗喔！
+                </div>
+            </div>
+
+            <!-- 測驗進度與星星計分板 -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-indigo-100 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <span class="px-4 py-1.5 bg-indigo-100 text-indigo-800 rounded-xl text-lg">
+                        第 <span id="quiz-current-num">1</span> / <span id="quiz-total-num">16</span> 題
+                    </span>
+                    <div class="w-32 sm:w-48 h-4 bg-gray-200 rounded-full overflow-hidden">
+                        <div id="quiz-progress-bar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 6.25%"></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4 text-xl">
+                    <span class="text-indigo-700 bg-indigo-50 px-3 py-1 rounded-xl border border-indigo-200">
+                        目前得分：<span id="quiz-live-score">0</span> 分
+                    </span>
+                    <span class="flex items-center gap-1 text-amber-500 text-2xl">
+                        <i class="fa-solid fa-star"></i>
+                        <span><span id="quiz-score">0</span></span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 測驗題目卡片 -->
+            <div id="quiz-card" class="bg-white rounded-3xl shadow-lg border-4 border-indigo-100 p-6 sm:p-8 text-center space-y-6">
+                
+                <!-- 題型標籤 -->
+                <div class="flex justify-between items-center">
+                    <span id="quiz-type-badge" class="px-4 py-1.5 bg-purple-100 text-purple-800 rounded-full text-base">
+                        🔍 看句辨義選選看
+                    </span>
+                    <span class="text-sm text-gray-400">
+                        自己讀一讀句子，選出正確的讀音
+                    </span>
+                </div>
+
+                <!-- 題目文字區 -->
+                <div class="py-4">
+                    <p class="text-gray-500 mb-3 text-base sm:text-lg" id="quiz-instruction">請問句子裡紅色國字的讀音是哪一個？</p>
+                    <div id="quiz-question-text" class="text-2xl sm:text-3xl text-gray-800 leading-relaxed bg-gray-50 p-6 rounded-2xl border-2 border-gray-200">
+                        <!-- 題目動態生成 -->
+                    </div>
+                </div>
+
+                <!-- 二選一超大選項按鈕 (減少學障生選項過多的干擾) -->
+                <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
+                    <!-- 選項按鈕動態生成 -->
+                </div>
+
+                <!-- 即時回饋與鷹架提示區 -->
+                <div id="quiz-feedback" class="hidden p-4 rounded-2xl text-lg animate-fade-in">
+                    <!-- 答對或答錯提示 -->
+                </div>
+
+                <!-- 下一題按鈕 -->
+                <div id="quiz-next-container" class="hidden pt-2">
+                    <button onclick="nextQuestion()" class="btn-bounce px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xl shadow-lg">
+                        下一題 <i class="fa-solid fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 測驗結束結算畫面 -->
+            <div id="quiz-result" class="hidden bg-white rounded-3xl shadow-lg border-4 border-amber-300 p-8 text-center space-y-6">
+                <div class="text-6xl">🏆</div>
+                <h2 class="text-3xl text-gray-800">太棒了！你完成了全部 <span id="result-title-total">16</span> 題挑戰！</h2>
+                
+                <!-- 計分與星星展示卡片 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
+                    <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4">
+                        <div class="text-base text-indigo-600 mb-1">測驗總分</div>
+                        <div class="text-4xl text-indigo-800"><span id="final-percentage">100</span> 分</div>
+                    </div>
+                    <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4">
+                        <div class="text-base text-emerald-600 mb-1">答對題數</div>
+                        <div class="text-4xl text-emerald-800"><span id="final-correct">16</span> / <span id="final-total">16</span> 題</div>
+                    </div>
+                    <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
+                        <div class="text-base text-amber-600 mb-1">獲得星星</div>
+                        <div class="text-4xl text-amber-500"><i class="fa-solid fa-star mr-1"></i><span id="final-stars">16</span> 顆</div>
+                    </div>
+                </div>
+
+                <div id="result-encouragement" class="bg-amber-50 text-amber-900 p-5 rounded-2xl text-xl max-w-xl mx-auto border border-amber-200 leading-relaxed">
+                    你已經非常熟悉這些多音字的讀音囉！
+                </div>
+
+                <!-- 錯誤題目複習區 (若有答錯才顯示) -->
+                <div id="wrong-questions-container" class="hidden max-w-3xl mx-auto text-left bg-rose-50/70 border-2 border-rose-200 rounded-3xl p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-rose-200 pb-3">
+                        <h3 class="text-xl sm:text-2xl text-rose-800 flex items-center gap-2">
+                            <i class="fa-solid fa-clipboard-question text-rose-600"></i>
+                            <span>錯題小筆記（共 <span id="wrong-count">0</span> 題，再看一次就記起來囉！）</span>
+                        </h3>
+                    </div>
+                    <div id="wrong-questions-list" class="space-y-4">
+                        <!-- 錯題卡片由 JS 動態生成 -->
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-4 pt-4">
+                    <button id="retry-wrong-btn" onclick="retryWrongQuestions()" class="hidden btn-bounce px-6 py-3 bg-rose-600 text-white rounded-2xl text-lg shadow hover:bg-rose-700">
+                        <i class="fa-solid fa-fire mr-2"></i>只重新挑戰這 <span id="retry-wrong-count">0</span> 題錯題
+                    </button>
+                    <button onclick="startQuiz()" class="btn-bounce px-6 py-3 bg-indigo-600 text-white rounded-2xl text-lg shadow hover:bg-indigo-700">
+                        <i class="fa-solid fa-rotate-right mr-2"></i>重新隨機出題挑戰
+                    </button>
+                    <button onclick="switchTab('learn')" class="btn-bounce px-6 py-3 bg-amber-500 text-white rounded-2xl text-lg shadow hover:bg-amber-600">
+                        <i class="fa-solid fa-book-open mr-2"></i>回去複習字卡
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 3. 可列印紙本學習單區 ================= -->
+        <section id="worksheet-section" class="hidden bg-white rounded-3xl shadow-lg border-2 border-gray-200 p-6 sm:p-10">
+            
+            <!-- 列印操作提示條 (列印時自動隱藏) -->
+            <div class="no-print bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 mb-8 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h3 class="font-bold text-blue-900 text-lg">🖨️ 教師／家長列印專區</h3>
+                    <p class="text-sm text-blue-700">已為四年級學障生調整好「大字距、清晰框線、結構化鷹架」，可直接按右側按鈕列印成 A4 學習單。</p>
+                </div>
+                <button onclick="window.print()" class="btn-bounce px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-md flex items-center gap-2">
+                    <i class="fa-solid fa-print"></i> 立即列印學習單
+                </button>
+            </div>
+
+            <!-- 學習單正式內容 (A4 友善排版) -->
+            <div class="space-y-8 text-gray-900">
+                <!-- 學習單表頭 -->
+                <div class="border-b-4 border-gray-800 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+                    <div>
+                        <span class="bg-gray-800 text-white text-xs font-bold px-2 py-1 rounded">國小四年級國語文・多音字特訓</span>
+                        <h2 class="text-2xl sm:text-3xl font-black mt-1">多音字變變變：超級偵探學習單</h2>
+                    </div>
+                    <div class="text-base font-bold space-x-4">
+                        <span>班級：四年____班</span>
+                        <span>姓名：____________</span>
+                    </div>
+                </div>
+
+                <!-- 第一大題：超級整理站 (連連看) -->
+                <div class="print-break space-y-4">
+                    <div class="bg-gray-100 p-3 rounded-xl border-l-8 border-gray-800">
+                        <h3 class="text-lg font-black">一、 聲音連連看：請把「語詞」連到正確的「注音」上。</h3>
+                        <p class="text-sm text-gray-600">💡 小提示：先念念看語詞，想想看是什麼意思再連線喔！</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                        <!-- 題組 1：教、禁、散 -->
+                        <div class="border-2 border-gray-400 rounded-2xl p-4 space-y-4">
+                            <div class="flex justify-between items-center border-b border-dashed border-gray-300 pb-3">
+                                <div class="space-y-4 text-xl">
+                                    <div>1. <span class="underline decoration-2">教</span>書 ●</div>
+                                    <div>2. <span class="underline decoration-2">教</span>室 ●</div>
+                                </div>
+                                <div class="space-y-3 text-xl text-right">
+                                    <div>● <span class="js-v-zhuyin">ㄐㄧㄠˋ</span></div>
+                                    <div>● <span class="js-v-zhuyin">ㄐㄧㄠ</span></div>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-dashed border-gray-300 pb-3">
+                                <div class="space-y-4 text-xl">
+                                    <div>3. <span class="underline decoration-2">禁</span>止 ●</div>
+                                    <div>4. <span class="underline decoration-2">禁</span>不起 ●</div>
+                                </div>
+                                <div class="space-y-3 text-xl text-right">
+                                    <div>● <span class="js-v-zhuyin">ㄐㄧㄣ</span></div>
+                                    <div>● <span class="js-v-zhuyin">ㄐㄧㄣˋ</span></div>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <div class="space-y-4 text-xl">
+                                    <div>5. 零<span class="underline decoration-2">散</span> ●</div>
+                                    <div>6. <span class="underline decoration-2">散</span>步 ●</div>
+                                </div>
+                                <div class="space-y-3 text-xl text-right">
+                                    <div>● <span class="js-v-zhuyin">ㄙㄢˋ</span></div>
+                                    <div>● <span class="js-v-zhuyin">ㄙㄢˇ</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 題組 2：惡、縫、間、鑽、載 -->
+                        <div class="border-2 border-gray-400 rounded-2xl p-4 space-y-4">
+                            <div class="flex justify-between items-center border-b border-dashed border-gray-300 pb-3">
+                                <div class="space-y-4 font-bold text-lg">
+                                    <div>7. 好<span class="underline decoration-2">惡</span> ●</div>
+                                    <div>8. <span class="underline decoration-2">惡</span>言 ●</div>
+                                </div>
+                                <div class="space-y-3 font-bold text-xl text-right">
+                                    <div>● <span class="js-v-zhuyin">ㄜˋ</span></div>
+                                    <div>● <span class="js-v-zhuyin">ㄨˋ</span></div>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-dashed border-gray-300 pb-3">
+                                <div class="space-y-4 font-bold text-lg">
+                                    <div>9. <span class="underline decoration-2">縫</span>衣服 ●</div>
+                                    <div>10. <span class="underline decoration-2">縫</span>隙 ●</div>
+                                </div>
+                                <div class="space-y-3 font-bold text-xl text-right">
+                                    <div>● <span class="js-v-zhuyin">ㄈㄥˋ</span></div>
+                                    <div>● <span class="js-v-zhuyin">ㄈㄥˊ</span></div>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <div class="space-y-4 font-bold text-lg">
+                                    <div>11. 房<span class="underline decoration-2">間</span> ●</div>
+                                    <div>12. <span class="underline decoration-2">間</span>隔 ●</div>
+                                </div>
+                                <div class="space-y-3 font-bold text-xl text-right">
+                                    <div>● <span class="js-v-zhuyin">ㄐㄧㄢˋ</span></div>
+                                    <div>● <span class="js-v-zhuyin">ㄐㄧㄢ</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 第二大題：句子偵探社 (圈選正確注音) -->
+                <div class="print-break space-y-4">
+                    <div class="bg-gray-100 p-3 rounded-xl border-l-8 border-gray-800">
+                        <h3 class="text-lg font-black">二、 句子偵探社：讀一讀句子，把框框裡正確的注音「圈起來」。</h3>
+                    </div>
+
+                    <div class="space-y-4 text-lg font-medium leading-loose">
+                        <div class="p-3 border border-gray-300 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                            <span>1. 奶奶仔細的把衣服的破洞「縫」起來。</span>
+                            <span class="font-bold bg-gray-100 px-4 py-1.5 rounded-lg border border-gray-400">
+                                （ <span class="js-v-zhuyin">ㄈㄥˊ</span> ／ <span class="js-v-zhuyin">ㄈㄥˋ</span> ）
+                            </span>
+                        </div>
+                        <div class="p-3 border border-gray-300 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                            <span>2. 這個工具是「鑽」石做的，非常堅硬。</span>
+                            <span class="font-bold bg-gray-100 px-4 py-1.5 rounded-lg border border-gray-400">
+                                （ <span class="js-v-zhuyin">ㄗㄨㄢ</span> ／ <span class="js-v-zhuyin">ㄗㄨㄢˋ</span> ）
+                            </span>
+                        </div>
+                        <div class="p-3 border border-gray-300 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                            <span>3. 我在房間放了屏風，將衣櫃和床「間」隔開。</span>
+                            <span class="font-bold bg-gray-100 px-4 py-1.5 rounded-lg border border-gray-400">
+                                （ <span class="js-v-zhuyin">ㄐㄧㄢ</span> ／ <span class="js-v-zhuyin">ㄐㄧㄢˋ</span> ）
+                            </span>
+                        </div>
+                        <div class="p-3 border border-gray-300 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                            <span>4. 這艘滿「載」貨物的船，每次出海都要一年半「載」才能回來。</span>
+                            <span class="font-bold bg-gray-100 px-4 py-1.5 rounded-lg border border-gray-400">
+                                滿載（ <span class="js-v-zhuyin">ㄗㄞˇ</span> ／ <span class="js-v-zhuyin">ㄗㄞˋ</span> ）； 一年半載（ <span class="js-v-zhuyin">ㄗㄞˇ</span> ／ <span class="js-v-zhuyin">ㄗㄞˋ</span> ）
+                            </span>
+                        </div>
+                        <div class="p-3 border border-gray-300 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                            <span>5. 強風吹襲，行道樹「禁」不起風吹而斷裂。</span>
+                            <span class="font-bold bg-gray-100 px-4 py-1.5 rounded-lg border border-gray-400">
+                                （ <span class="js-v-zhuyin">ㄐㄧㄣ</span> ／ <span class="js-v-zhuyin">ㄐㄧㄣˋ</span> ）
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 第三大題：生活小造詞 (鷹架填空) -->
+                <div class="print-break space-y-4">
+                    <div class="bg-gray-100 p-3 rounded-xl border-l-8 border-gray-800">
+                        <h3 class="text-lg font-black">三、 語詞小高手：看注音，寫出一個正確的語詞（不會寫的國字可以寫注音）。</h3>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-lg font-bold">
+                        <div class="p-4 border-2 border-gray-300 rounded-xl flex items-center">
+                            <span>1. 教（<span class="js-v-zhuyin">ㄐㄧㄠˋ</span>）：___________________</span>
+                        </div>
+                        <div class="p-4 border-2 border-gray-300 rounded-xl flex items-center">
+                            <span>2. 散（<span class="js-v-zhuyin">ㄙㄢˋ</span>）：___________________</span>
+                        </div>
+                        <div class="p-4 border-2 border-gray-300 rounded-xl flex items-center">
+                            <span>3. 鑽（<span class="js-v-zhuyin">ㄗㄨㄢ</span>）：___________________</span>
+                        </div>
+                        <div class="p-4 border-2 border-gray-300 rounded-xl flex items-center">
+                            <span>4. 惡（<span class="js-v-zhuyin">ㄜˋ</span>）：___________________</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 自我檢核與獎勵區 -->
+                <div class="print-break border-2 border-gray-800 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4 bg-gray-50">
+                    <div class="font-bold">
+                        <span>🌟 我的自我表現：</span>
+                        <span class="ml-3">□ 我能念出全部的句子</span>
+                        <span class="ml-3">□ 我能分辨不同的讀音</span>
+                    </div>
+                    <div class="font-bold">
+                        老師／家長簽名：________________
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="no-print text-center py-6 text-gray-400 text-sm">
+        專為國小四年級學習支持設計・多音字互動學習系統
+    </footer>
+
+    <!-- JavaScript 核心邏輯與資料 -->
+    <script>
+        // ==========================================
+        // 1. 多音字資料庫 (依據國小四年級教材照片設計，共8張獨立字卡)
+        // ==========================================
+        const polyphoneData = [
+            {
+                char: '教',
+                tip: '💡 老師「教」書的動作念一聲 ㄐㄧㄠ；「教」室、地方或指導念四聲 ㄐㄧㄠˋ！',
+                tipTts: '老師交書的動作念一聲 ㄐㄧㄠ；教室、地方或指導念四聲 ㄐㄧㄠˋ！',
+                soundA: {
+                    zhuyin: 'ㄐㄧㄠ',
+                    ttsWord: '交',
+                    meaning: '把知識或技能傳授給別人（動詞）',
+                    words: [
+                        { text: '教書', zhuyin: 'ㄐㄧㄠ ㄕㄨ', tts: '交書' },
+                        { text: '教唱', zhuyin: 'ㄐㄧㄠ ㄔㄤˋ', tts: '交唱' },
+                        { text: '教我們', zhuyin: 'ㄐㄧㄠ ㄨㄛˇ ˙ㄇㄣ', tts: '交我們' }
+                    ],
+                    sentence: [
+                        { c: '老', z: 'ㄌㄠˇ' }, { c: '師', z: 'ㄕ' }, { c: '認', z: 'ㄖㄣˋ' }, { c: '真', z: 'ㄓㄣ' }, { c: '的', z: '˙ㄉㄜ' },
+                        { c: '教', z: 'ㄐㄧㄠ', highlight: 'a' }, { c: '我', z: 'ㄨㄛˇ' }, { c: '們', z: '˙ㄇㄣ' },
+                        { c: '寫', z: 'ㄒㄧㄝˇ' }, { c: '書', z: 'ㄕㄨ' }, { c: '法', z: 'ㄈㄚˇ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '老師認真的交我們寫書法。'
+                },
+                soundB: {
+                    zhuyin: 'ㄐㄧㄠˋ',
+                    ttsWord: '叫',
+                    meaning: '指導、訓誨，或指學校裡的場所（名詞）',
+                    words: [
+                        { text: '教室', zhuyin: 'ㄐㄧㄠˋ ㄕˋ' },
+                        { text: '教育', zhuyin: 'ㄐㄧㄠˋ ㄩˋ' },
+                        { text: '請教', zhuyin: 'ㄑㄧㄥˇ ㄐㄧㄠˋ' }
+                    ],
+                    sentence: [
+                        { c: '教', z: 'ㄐㄧㄠˋ', highlight: 'b' }, { c: '室', z: 'ㄕˋ' }, { c: '裡', z: 'ㄌㄧˇ' }, { c: '，', z: '' },
+                        { c: '老', z: 'ㄌㄠˇ' }, { c: '師', z: 'ㄕ' }, { c: '認', z: 'ㄖㄣˋ' }, { c: '真', z: 'ㄓㄣ' }, { c: '上', z: 'ㄕㄤˋ' }, { c: '課', z: 'ㄎㄜˋ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '教室裡，老師認真上課。'
+                }
+            },
+            {
+                char: '禁',
+                tip: '💡 「禁」不起、承受得住念一聲 ㄐㄧㄣ；「禁」止、不准許念四聲 ㄐㄧㄣˋ！',
+                tipTts: '今不起、承受得住念一聲 ㄐㄧㄣ；禁止、不准許念四聲 ㄐㄧㄣˋ！',
+                soundA: {
+                    zhuyin: 'ㄐㄧㄣ',
+                    ttsWord: '今',
+                    meaning: '承受、忍受得住',
+                    words: [
+                        { text: '禁不起', zhuyin: 'ㄐㄧㄣ ㄅㄨˋ ㄑㄧˇ', tts: '今不起' },
+                        { text: '情不自禁', zhuyin: 'ㄑㄧㄥˊ ㄅㄨˋ ㄗˋ ㄐㄧㄣ', tts: '情不自今' },
+                        { text: '弱不禁風', zhuyin: 'ㄖㄨㄛˋ ㄅㄨˋ ㄐㄧㄣ ㄈㄥ', tts: '弱不今風' }
+                    ],
+                    sentence: [
+                        { c: '行', z: 'ㄒㄧㄥˊ' }, { c: '道', z: 'ㄉㄠˋ' }, { c: '樹', z: 'ㄕㄨˋ' },
+                        { c: '禁', z: 'ㄐㄧㄣ', highlight: 'a' }, { c: '不', z: 'ㄅㄨˋ' }, { c: '起', z: 'ㄑㄧˇ' },
+                        { c: '強', z: 'ㄑㄧㄤˊ' }, { c: '風', z: 'ㄈㄥ' }, { c: '吹', z: 'ㄔㄨㄟ' }, { c: '襲', z: 'ㄒㄧˊ' }, { c: '而', z: 'ㄦˊ' }, { c: '斷', z: 'ㄉㄨㄢˋ' }, { c: '裂', z: 'ㄌㄧㄝˋ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '行道樹今不起強風吹襲而斷裂。'
+                },
+                soundB: {
+                    zhuyin: 'ㄐㄧㄣˋ',
+                    ttsWord: '進',
+                    meaning: '不准許、制止',
+                    words: [
+                        { text: '禁止', zhuyin: 'ㄐㄧㄣˋ ㄓˇ' },
+                        { text: '嚴禁', zhuyin: 'ㄧㄢˊ ㄐㄧㄣˋ' },
+                        { text: '禁區', zhuyin: 'ㄐㄧㄣˋ ㄑㄩ' }
+                    ],
+                    sentence: [
+                        { c: '警', z: 'ㄐㄧㄥˇ' }, { c: '察', z: 'ㄔㄚˊ' },
+                        { c: '禁', z: 'ㄐㄧㄣˋ', highlight: 'b' }, { c: '止', z: 'ㄓˇ' },
+                        { c: '民', z: 'ㄇㄧㄣˊ' }, { c: '眾', z: 'ㄓㄨㄥˋ' }, { c: '靠', z: 'ㄎㄠˋ' }, { c: '近', z: 'ㄐㄧㄣˋ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '警察禁止民眾靠近。'
+                }
+            },
+            {
+                char: '散',
+                tip: '💡 零「散」、鬆開念三聲 ㄙㄢˇ；「散」步、分開念四聲 ㄙㄢˋ！',
+                tipTts: '零散、鬆開念三聲 ㄙㄢˇ；散步、分開念四聲 ㄙㄢˋ！',
+                soundA: {
+                    zhuyin: 'ㄙㄢˇ',
+                    ttsWord: '傘',
+                    meaning: '零碎的、沒有聚集在一起',
+                    words: [
+                        { text: '零散', zhuyin: 'ㄌㄧㄥˊ ㄙㄢˇ' },
+                        { text: '散漫', zhuyin: 'ㄙㄢˇ ㄇㄢˋ' },
+                        { text: '散文', zhuyin: 'ㄙㄢˇ ㄨㄣˊ' }
+                    ],
+                    sentence: [
+                        { c: '爺', z: 'ㄧㄝˊ' }, { c: '爺', z: '˙ㄧㄝ' }, { c: '常', z: 'ㄔㄤˊ' }, { c: '利', z: 'ㄌㄧˋ' }, { c: '用', z: 'ㄩㄥˋ' },
+                        { c: '零', z: 'ㄌㄧㄥˊ' }, { c: '散', z: 'ㄙㄢˇ', highlight: 'a' }, { c: '的', z: '˙ㄉㄜ' }, { c: '時', z: 'ㄕˊ' }, { c: '間', z: 'ㄐㄧㄢ' }, { c: '看', z: 'ㄎㄢˋ' }, { c: '書', z: 'ㄕㄨ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '爺爺常利用零散的時間看書。'
+                },
+                soundB: {
+                    zhuyin: 'ㄙㄢˋ',
+                    ttsWord: '散',
+                    meaning: '分開、悠閒的走動',
+                    words: [
+                        { text: '散步', zhuyin: 'ㄙㄢˋ ㄅㄨˋ' },
+                        { text: '解散', zhuyin: 'ㄐㄧㄝˇ ㄙㄢˋ' },
+                        { text: '散發', zhuyin: 'ㄙㄢˋ ㄈㄚ' }
+                    ],
+                    sentence: [
+                        { c: '爺', z: 'ㄧㄝˊ' }, { c: '爺', z: '˙ㄧㄝ' }, { c: '常', z: 'ㄔㄤˊ' }, { c: '到', z: 'ㄉㄠˋ' }, { c: '公', z: 'ㄍㄨㄥ' }, { c: '園', z: 'ㄩㄢˊ' },
+                        { c: '散', z: 'ㄙㄢˋ', highlight: 'b' }, { c: '步', z: 'ㄅㄨˋ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '爺爺常到公園散步。'
+                }
+            },
+            {
+                char: '惡',
+                tip: '💡 好「惡」、討厭念 ㄨˋ；「惡」言、壞人念四聲 ㄜˋ！',
+                tipTts: '號霧、討厭念 ㄨˋ；惡言、壞人念四聲 ㄜˋ！',
+                soundA: {
+                    zhuyin: 'ㄨˋ',
+                    ttsWord: '霧',
+                    meaning: '討厭、不喜歡',
+                    words: [
+                        { text: '好惡', zhuyin: 'ㄏㄠˋ ㄨˋ', tts: '號霧' },
+                        { text: '厭惡', zhuyin: 'ㄧㄢˋ ㄨˋ', tts: '厭霧' },
+                        { text: '可惡', zhuyin: 'ㄎㄜˇ ㄨˋ', tts: '可霧' }
+                    ],
+                    sentence: [
+                        { c: '他', z: 'ㄊㄚ' }, { c: '是', z: 'ㄕˋ' }, { c: '個', z: '˙ㄍㄜ' },
+                        { c: '好', z: 'ㄏㄠˋ' }, { c: '惡', z: 'ㄨˋ', highlight: 'a' }, { c: '分', z: 'ㄈㄣ' }, { c: '明', z: 'ㄇㄧㄥˊ' }, { c: '的', z: '˙ㄉㄜ' }, { c: '人', z: 'ㄖㄣˊ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '他是個號霧分明的人。'
+                },
+                soundB: {
+                    zhuyin: 'ㄜˋ',
+                    ttsWord: '餓',
+                    meaning: '兇狠的、不好的、壞的',
+                    words: [
+                        { text: '惡言', zhuyin: 'ㄜˋ ㄧㄢˊ', tts: '餓言' },
+                        { text: '惡劣', zhuyin: 'ㄜˋ ㄌㄧㄝˋ', tts: '餓劣' },
+                        { text: '善惡', zhuyin: 'ㄕㄢˋ ㄜˋ', tts: '善餓' }
+                    ],
+                    sentence: [
+                        { c: '他', z: 'ㄊㄚ' }, { c: '卻', z: 'ㄑㄩㄝˋ' }, { c: '從', z: 'ㄘㄨㄥˊ' }, { c: '不', z: 'ㄅㄨˋ' }, { c: '口', z: 'ㄎㄡˇ' }, { c: '出', z: 'ㄔㄨ' },
+                        { c: '惡', z: 'ㄜˋ', highlight: 'b' }, { c: '言', z: 'ㄧㄢˊ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '他卻從不口出餓言。'
+                }
+            },
+            {
+                char: '縫',
+                tip: '💡 拿針線「縫」衣服念二聲 ㄈㄥˊ；小小的洞「縫」隙念四聲 ㄈㄥˋ！',
+                tipTts: '拿針線逢衣服念二聲 ㄈㄥˊ；小小的洞縫隙念四聲 ㄈㄥˋ！',
+                soundA: {
+                    zhuyin: 'ㄈㄥˊ',
+                    ttsWord: '逢',
+                    meaning: '用針線把布料連起來或補好（動詞）',
+                    words: [
+                        { text: '縫補', zhuyin: 'ㄈㄥˊ ㄅㄨˇ' },
+                        { text: '縫衣服', zhuyin: 'ㄈㄥˊ ㄧ ㄈㄨˊ' },
+                        { text: '裁縫', zhuyin: 'ㄘㄞˊ ㄈㄥˊ' }
+                    ],
+                    sentence: [
+                        { c: '奶', z: 'ㄋㄞˇ' }, { c: '奶', z: '˙ㄋㄞ' }, { c: '仔', z: 'ㄗˇ' }, { c: '細', z: 'ㄒㄧˋ' }, { c: '的', z: '˙ㄉㄜ' }, { c: '把', z: 'ㄅㄚˇ' },
+                        { c: '衣', z: 'ㄧ' }, { c: '服', z: 'ㄈㄨˊ' }, { c: '的', z: '˙ㄉㄜ' }, { c: '破', z: 'ㄆㄛˋ' }, { c: '洞', z: 'ㄉㄨㄥˋ' },
+                        { c: '縫', z: 'ㄈㄥˊ', highlight: 'a' }, { c: '補', z: 'ㄅㄨˇ' }, { c: '起', z: 'ㄑㄧˇ' }, { c: '來', z: 'ㄌㄞˊ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '奶奶仔細的把衣服的破洞縫補起來。'
+                },
+                soundB: {
+                    zhuyin: 'ㄈㄥˋ',
+                    ttsWord: '奉',
+                    meaning: '裂開的空隙、小洞（名詞）',
+                    words: [
+                        { text: '縫隙', zhuyin: 'ㄈㄥˋ ㄒㄧˋ', tts: '奉隙' },
+                        { text: '門縫', zhuyin: 'ㄇㄣˊ ㄈㄥˋ', tts: '門奉' },
+                        { text: '裂縫', zhuyin: 'ㄌㄧㄝˋ ㄈㄥˋ', tts: '裂奉' }
+                    ],
+                    sentence: [
+                        { c: '衣', z: 'ㄧ' }, { c: '服', z: 'ㄈㄨˊ' }, { c: '補', z: 'ㄅㄨˇ' }, { c: '好', z: 'ㄏㄠˇ' }, { c: '後', z: 'ㄏㄡˋ' }, { c: '，', z: '' },
+                        { c: '完', z: 'ㄨㄢˊ' }, { c: '全', z: 'ㄑㄩㄢˊ' }, { c: '看', z: 'ㄎㄢˋ' }, { c: '不', z: 'ㄅㄨˋ' }, { c: '出', z: 'ㄔㄨ' },
+                        { c: '縫', z: 'ㄈㄥˋ', highlight: 'b' }, { c: '隙', z: 'ㄒㄧˋ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '衣服補好後，完全看不出奉隙。'
+                }
+            },
+            {
+                char: '間',
+                tip: '💡 房「間」、中「間」念一聲 ㄐㄧㄢ；「間」隔、隔開念四聲 ㄐㄧㄢˋ！',
+                tipTts: '房間、中間念一聲 ㄐㄧㄢ；見隔、隔開念四聲 ㄐㄧㄢˋ！',
+                soundA: {
+                    zhuyin: 'ㄐㄧㄢ',
+                    ttsWord: '肩',
+                    meaning: '屋子裡、一定空間或時間之內',
+                    words: [
+                        { text: '房間', zhuyin: 'ㄈㄤˊ ㄐㄧㄢ' },
+                        { text: '中間', zhuyin: 'ㄓㄨㄥ ㄐㄧㄢ' },
+                        { text: '時間', zhuyin: 'ㄕˊ ㄐㄧㄢ' }
+                    ],
+                    sentence: [
+                        { c: '我', z: 'ㄨㄛˇ' }, { c: '在', z: 'ㄗㄞˋ' }, { c: '房', z: 'ㄈㄤˊ' },
+                        { c: '間', z: 'ㄐㄧㄢ', highlight: 'a' }, { c: '放', z: 'ㄈㄤˋ' }, { c: '了', z: '˙ㄌㄜ' }, { c: '屏', z: 'ㄆㄧㄥˊ' }, { c: '風', z: 'ㄈㄥ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '我在房間放了屏風。'
+                },
+                soundB: {
+                    zhuyin: 'ㄐㄧㄢˋ',
+                    ttsWord: '見',
+                    meaning: '隔開、空隙',
+                    words: [
+                        { text: '間隔', zhuyin: 'ㄐㄧㄢˋ ㄍㄜˊ', tts: '見隔' },
+                        { text: '間斷', zhuyin: 'ㄐㄧㄢˋ ㄉㄨㄢˋ', tts: '見斷' },
+                        { text: '黑白相間', zhuyin: 'ㄏㄟ ㄅㄞˊ ㄒㄧㄤ ㄐㄧㄢˋ', tts: '黑白相見' }
+                    ],
+                    sentence: [
+                        { c: '屏', z: 'ㄆㄧㄥˊ' }, { c: '風', z: 'ㄈㄥ' }, { c: '將', z: 'ㄐㄧㄤ' }, { c: '衣', z: 'ㄧ' }, { c: '櫃', z: 'ㄍㄨㄟˋ' }, { c: '和', z: 'ㄏㄢˋ' }, { c: '床', z: 'ㄔㄨㄤˊ' },
+                        { c: '間', z: 'ㄐㄧㄢˋ', highlight: 'b' }, { c: '隔', z: 'ㄍㄜˊ' }, { c: '開', z: 'ㄎㄞ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '屏風將衣櫃和床見隔開。'
+                }
+            },
+            {
+                char: '鑽',
+                tip: '💡 拿工具「鑽」洞念一聲 ㄗㄨㄢ；亮晶晶的「鑽」石念四聲 ㄗㄨㄢˋ！',
+                tipTts: '拿工具鑽洞念一聲 ㄗㄨㄢ；亮晶晶的鑽石念四聲 ㄗㄨㄢˋ！',
+                soundA: {
+                    zhuyin: 'ㄗㄨㄢ',
+                    ttsWord: '鑽',
+                    meaning: '穿孔、打洞（動詞）',
+                    words: [
+                        { text: '鑽洞', zhuyin: 'ㄗㄨㄢ ㄉㄨㄥˋ' },
+                        { text: '鑽木取火', zhuyin: 'ㄗㄨㄢ ㄇㄨˋ ㄑㄩˇ ㄏㄨㄛˇ' },
+                        { text: '鑽研', zhuyin: 'ㄗㄨㄢ ㄧㄢˊ' }
+                    ],
+                    sentence: [
+                        { c: '這', z: 'ㄓㄜˋ' }, { c: '個', z: '˙ㄍㄜ' }, { c: '工', z: 'ㄍㄨㄥ' }, { c: '具', z: 'ㄐㄩˋ' }, { c: '可', z: 'ㄎㄜˇ' }, { c: '以', z: 'ㄧˇ' },
+                        { c: '在', z: 'ㄗㄞˋ' }, { c: '許', z: 'ㄒㄩˇ' }, { c: '多', z: 'ㄉㄨㄛ' }, { c: '材', z: 'ㄘㄞˊ' }, { c: '質', z: 'ㄓˊ' }, { c: '上', z: 'ㄕㄤˋ' },
+                        { c: '鑽', z: 'ㄗㄨㄢ', highlight: 'a' }, { c: '洞', z: 'ㄉㄨㄥˋ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '這個工具可以在許多材質上鑽洞。'
+                },
+                soundB: {
+                    zhuyin: 'ㄗㄨㄢˋ',
+                    ttsWord: '賺',
+                    meaning: '堅硬的寶石或打洞的器具（名詞）',
+                    words: [
+                        { text: '鑽石', zhuyin: 'ㄗㄨㄢˋ ㄕˊ' },
+                        { text: '電鑽', zhuyin: 'ㄉㄧㄢˋ ㄗㄨㄢˋ' },
+                        { text: '鑽戒', zhuyin: 'ㄗㄨㄢˋ ㄐㄧㄝˋ' }
+                    ],
+                    sentence: [
+                        { c: '這', z: 'ㄓㄜˋ' }, { c: '個', z: '˙ㄍㄜ' }, { c: '工', z: 'ㄍㄨㄥ' }, { c: '具', z: 'ㄐㄩˋ' }, { c: '是', z: 'ㄕˋ' },
+                        { c: '鑽', z: 'ㄗㄨㄢˋ', highlight: 'b' }, { c: '石', z: 'ㄕˊ' }, { c: '做', z: 'ㄗㄨㄛˋ' }, { c: '的', z: '˙ㄉㄜ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '這個工具是鑽石做的。'
+                }
+            },
+            {
+                char: '載',
+                tip: '💡 一年半「載」（年份）念三聲 ㄗㄞˇ；滿「載」貨物（裝載）念四聲 ㄗㄞˋ！',
+                tipTts: '一年半宰念三聲 ㄗㄞˇ；滿載貨物念四聲 ㄗㄞˋ！',
+                soundA: {
+                    zhuyin: 'ㄗㄞˇ',
+                    ttsWord: '宰',
+                    meaning: '年（時間單位）',
+                    words: [
+                        { text: '一年半載', zhuyin: 'ㄧ ㄋㄧㄢˊ ㄅㄢˋ ㄗㄞˇ', tts: '一年半宰' },
+                        { text: '千載難逢', zhuyin: 'ㄑㄧㄢ ㄗㄞˇ ㄋㄢˊ ㄈㄥˊ', tts: '千宰難逢' },
+                        { text: '記載', zhuyin: 'ㄐㄧˋ ㄗㄞˇ', tts: '記宰' }
+                    ],
+                    sentence: [
+                        { c: '每', z: 'ㄇㄟˇ' }, { c: '次', z: 'ㄘˋ' }, { c: '出', z: 'ㄔㄨ' }, { c: '海', z: 'ㄏㄞˇ' }, { c: '都', z: 'ㄉㄡ' }, { c: '要', z: 'ㄧㄠˋ' },
+                        { c: '一', z: 'ㄧ' }, { c: '年', z: 'ㄋㄧㄢˊ' }, { c: '半', z: 'ㄅㄢˋ' },
+                        { c: '載', z: 'ㄗㄞˇ', highlight: 'a' }, { c: '才', z: 'ㄘㄞˊ' }, { c: '能', z: 'ㄋㄥˊ' }, { c: '回', z: 'ㄏㄨㄟˊ' }, { c: '來', z: 'ㄌㄞˊ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '每次出海都要一年半宰才能回來。'
+                },
+                soundB: {
+                    zhuyin: 'ㄗㄞˋ',
+                    ttsWord: '在',
+                    meaning: '用交通工具裝運東西',
+                    words: [
+                        { text: '滿載', zhuyin: 'ㄇㄢˇ ㄗㄞˋ' },
+                        { text: '載貨', zhuyin: 'ㄗㄞˋ ㄏㄨㄛˋ' },
+                        { text: '超載', zhuyin: 'ㄔㄠ ㄗㄞˋ' }
+                    ],
+                    sentence: [
+                        { c: '這', z: 'ㄓㄜˋ' }, { c: '艘', z: 'ㄙㄠ' }, { c: '滿', z: 'ㄇㄢˇ' },
+                        { c: '載', z: 'ㄗㄞˋ', highlight: 'b' }, { c: '貨', z: 'ㄏㄨㄛˋ' }, { c: '物', z: 'ㄨˋ' }, { c: '的', z: '˙ㄉㄜ' }, { c: '船', z: 'ㄔㄨㄢˊ' }, { c: '出', z: 'ㄔㄨ' }, { c: '發', z: 'ㄈㄚ' }, { c: '了', z: '˙ㄌㄜ' }, { c: '。', z: '' }
+                    ],
+                    sentenceTts: '這艘滿載貨物的船出發了。'
+                }
+            }
+        ];
+
+        // ==========================================
+        // 2. 測驗題庫 (完整涵蓋8個多音字的全部16個讀音，二選一低挫折設計)
+        // ==========================================
+        const quizQuestionsBank = [
+            // 1. 教 (ㄐㄧㄠ / ㄐㄧㄠˋ)
+            {
+                char: '教',
+                sentence: '老師認真的「教」我們寫書法。',
+                options: ['ㄐㄧㄠ', 'ㄐㄧㄠˋ'],
+                correctIndex: 0,
+                explanation: '太棒了！「教我們」是指把知識傳授給別人的動作，所以念一聲「ㄐㄧㄠ」。'
+            },
+            {
+                char: '教',
+                sentence: '上課鐘響了，大家趕快走進「教」室。',
+                options: ['ㄐㄧㄠ', 'ㄐㄧㄠˋ'],
+                correctIndex: 1,
+                explanation: '答對了！「教室」是指上課學習的地方，念四聲「ㄐㄧㄠˋ」。'
+            },
+            // 2. 禁 (ㄐㄧㄣ / ㄐㄧㄣˋ)
+            {
+                char: '禁',
+                sentence: '行道樹「禁」不起強風吹襲而斷裂。',
+                options: ['ㄐㄧㄣ', 'ㄐㄧㄣˋ'],
+                correctIndex: 0,
+                explanation: '好厲害！「禁不起」是承受不住的意思，念一聲「ㄐㄧㄣ」。'
+            },
+            {
+                char: '禁',
+                sentence: '危險區域，警察「禁」止民眾靠近。',
+                options: ['ㄐㄧㄣ', 'ㄐㄧㄣˋ'],
+                correctIndex: 1,
+                explanation: '完全正確！「禁止」是不准許的意思，念四聲「ㄐㄧㄣˋ」。'
+            },
+            // 3. 散 (ㄙㄢˇ / ㄙㄢˋ)
+            {
+                char: '散',
+                sentence: '爺爺常利用零「散」的時間看報紙。',
+                options: ['ㄙㄢˇ', 'ㄙㄢˋ'],
+                correctIndex: 0,
+                explanation: '你真聰明！「零散」是指零零碎碎的時間，念三聲「ㄙㄢˇ」。'
+            },
+            {
+                char: '散',
+                sentence: '吃飽飯後，全家人一起到公園「散」步。',
+                options: ['ㄙㄢˇ', 'ㄙㄢˋ'],
+                correctIndex: 1,
+                explanation: '答對了！「散步」是慢慢走路放鬆的意思，念四聲「ㄙㄢˋ」。'
+            },
+            // 4. 惡 (ㄨˋ / ㄜˋ)
+            {
+                char: '惡',
+                sentence: '他是個好「惡」分明的人，喜歡和討厭都很清楚。',
+                options: ['ㄨˋ', 'ㄜˋ'],
+                correctIndex: 0,
+                explanation: '太神啦！「好惡」是指喜歡和討厭，這裡的惡念「ㄨˋ」。'
+            },
+            {
+                char: '惡',
+                sentence: '他很有禮貌，從來不會對別人說出「惡」言。',
+                options: ['ㄨˋ', 'ㄜˋ'],
+                correctIndex: 1,
+                explanation: '好棒！「惡言」是指兇狠、不好的話，念四聲「ㄜˋ」。'
+            },
+            // 5. 縫 (ㄈㄥˊ / ㄈㄥˋ)
+            {
+                char: '縫',
+                sentence: '奶奶仔細的把衣服的破洞「縫」補起來。',
+                options: ['ㄈㄥˊ', 'ㄈㄥˋ'],
+                correctIndex: 0,
+                explanation: '答對了！用針線把衣服補起來的動作，念二聲「ㄈㄥˊ」。'
+            },
+            {
+                char: '縫',
+                sentence: '衣服補得很完美，完全看不出「縫」隙。',
+                options: ['ㄈㄥˊ', 'ㄈㄥˋ'],
+                correctIndex: 1,
+                explanation: '真厲害！「縫隙」是指裂開的小洞或空隙，念四聲「ㄈㄥˋ」。'
+            },
+            // 6. 間 (ㄐㄧㄢ / ㄐㄧㄢˋ)
+            {
+                char: '間',
+                sentence: '我在房「間」裡放了一個漂亮的屏風。',
+                options: ['ㄐㄧㄢ', 'ㄐㄧㄢˋ'],
+                correctIndex: 0,
+                explanation: '棒極了！「房間」是指空間裡面，念一聲「ㄐㄧㄢ」。'
+            },
+            {
+                char: '間',
+                sentence: '我用屏風將衣櫃和床「間」隔開來。',
+                options: ['ㄐㄧㄢ', 'ㄐㄧㄢˋ'],
+                correctIndex: 1,
+                explanation: '完全正確！「間隔」是把兩樣東西隔開距離的意思，念四聲「ㄐㄧㄢˋ」。'
+            },
+            // 7. 鑽 (ㄗㄨㄢ / ㄗㄨㄢˋ)
+            {
+                char: '鑽',
+                sentence: '這個工具可以在許多材質上「鑽」洞。',
+                options: ['ㄗㄨㄢ', 'ㄗㄨㄢˋ'],
+                correctIndex: 0,
+                explanation: '太棒了！「鑽洞」是穿孔的動作，念一聲「ㄗㄨㄢ」。'
+            },
+            {
+                char: '鑽',
+                sentence: '這個工具是「鑽」石做的，非常堅硬。',
+                options: ['ㄗㄨㄢ', 'ㄗㄨㄢˋ'],
+                correctIndex: 1,
+                explanation: '沒錯！「鑽石」是一種非常堅硬的寶石，念四聲「ㄗㄨㄢˋ」。'
+            },
+            // 8. 載 (ㄗㄞˇ / ㄗㄞˋ)
+            {
+                char: '載',
+                sentence: '這艘船每次出海，都要一年半「載」才能回來。',
+                options: ['ㄗㄞˇ', 'ㄗㄞˋ'],
+                correctIndex: 0,
+                explanation: '好聰明！「一年半載」的載是「年」的意思，念三聲「ㄗㄞˇ」。'
+            },
+            {
+                char: '載',
+                sentence: '這艘滿「載」貨物的船正準備出發。',
+                options: ['ㄗㄞˇ', 'ㄗㄞˋ'],
+                correctIndex: 1,
+                explanation: '太強了！船上裝滿東西叫做「滿載」，念四聲「ㄗㄞˋ」。'
+            }
+        ];
+
+        // ==========================================
+        // 3. 語音朗讀功能 (Web Speech API - 台灣國語，僅用於字卡學習)
+        // ==========================================
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-TW';
+            utterance.rate = 0.85; // 稍微放慢語速，方便學障生聽清楚
+            utterance.pitch = 1.05;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // ==========================================
+        // 4. 直式注音排版轉換器
+        // ==========================================
+        function formatVerticalZhuyin(zhuyinStr) {
+            if (!zhuyinStr) return '';
+            // 支援多個字以空白分隔（例如常見語詞的注音）
+            return zhuyinStr.trim().split(/\s+/).map(syllable => {
+                let toneHtml = '';
+                let body = syllable;
+                if (body.startsWith('˙')) {
+                    toneHtml = `<span class="v-neutral">˙</span>`;
+                    body = body.slice(1);
+                } else {
+                    const lastChar = body.slice(-1);
+                    if (['ˊ', 'ˇ', 'ˋ'].includes(lastChar)) {
+                        toneHtml = `<span class="v-tone">${lastChar}</span>`;
+                        body = body.slice(0, -1);
+                    }
+                }
+                const charsHtml = body.split('').map(c => `<span>${c}</span>`).join('');
+                return `<span class="v-zhuyin">${toneHtml}${charsHtml}</span>`;
+            }).join('');
+        }
+
+        // 將文字中的注音自動轉為直式注音（用於記憶小口訣）
+        function formatTipWithVerticalZhuyin(tipText) {
+            return tipText.replace(/[ㄅ-ㄩ]+[ˊˇˋ]?|˙[ㄅ-ㄩ]+/g, match => formatVerticalZhuyin(match));
+        }
+
+        // ==========================================
+        // 5. 互動字卡渲染邏輯
+        // ==========================================
+        let currentCharIndex = 0;
+
+        function initSelector() {
+            const container = document.getElementById('char-selector');
+            container.innerHTML = polyphoneData.map((item, idx) => `
+                <button onclick="selectChar(${idx})" id="char-btn-${idx}" 
+                    class="btn-bounce py-3 sm:py-4 px-2 rounded-2xl bg-white border-2 border-gray-200 text-3xl sm:text-4xl text-gray-800 shadow-sm hover:border-amber-400 transition flex items-center justify-center">
+                    ${item.char}
+                </button>
+            `).join('');
+        }
+
+        function renderSentence(sentenceArr) {
+            return sentenceArr.map(item => {
+                if (!item.z) {
+                    return `<span class="char-text mx-0.5">${item.c}</span>`;
+                }
+                let toneHtml = '';
+                let body = item.z;
+                if (body.startsWith('˙')) {
+                    toneHtml = `<span class="tone-neutral">˙</span>`;
+                    body = body.slice(1);
+                } else {
+                    const lastChar = body.slice(-1);
+                    if (['ˊ', 'ˇ', 'ˋ'].includes(lastChar)) {
+                        toneHtml = `<span class="tone-mark">${lastChar}</span>`;
+                        body = body.slice(0, -1);
+                    }
+                }
+                const zhuyinChars = body.split('').map(c => `<span>${c}</span>`).join('');
+                const highlightClass = item.highlight === 'a' ? 'highlight-a' : (item.highlight === 'b' ? 'highlight-b' : '');
+                
+                return `
+                    <span class="bopomofo-word ${highlightClass}">
+                        <span class="char-text">${item.c}</span>
+                        <span class="zhuyin-box">
+                            ${toneHtml}
+                            ${zhuyinChars}
+                        </span>
+                    </span>
+                `;
+            }).join('');
+        }
+
+        function selectChar(index) {
+            currentCharIndex = index;
+            const data = polyphoneData[index];
+
+            // 更新上方選擇器按鈕高亮
+            polyphoneData.forEach((_, idx) => {
+                const btn = document.getElementById(`char-btn-${idx}`);
+                if (idx === index) {
+                    btn.className = 'btn-bounce py-3 sm:py-4 px-2 rounded-2xl bg-amber-500 border-2 border-amber-600 text-3xl sm:text-4xl text-white shadow-md transition flex items-center justify-center scale-105';
+                } else {
+                    btn.className = 'btn-bounce py-3 sm:py-4 px-2 rounded-2xl bg-white border-2 border-gray-200 text-3xl sm:text-4xl text-gray-800 shadow-sm hover:border-amber-400 transition flex items-center justify-center';
+                }
+            });
+
+            // 更新主字與記憶口訣
+            document.getElementById('current-main-char').textContent = data.char;
+            const tipEl = document.getElementById('current-tip');
+            tipEl.innerHTML = formatTipWithVerticalZhuyin(data.tip);
+            tipEl.onclick = () => speakText(data.tipTts);
+            tipEl.style.cursor = 'pointer';
+            tipEl.title = '點擊朗讀小口訣';
+
+            // 更新讀音一 (A)
+            document.getElementById('zhuyin-a-display').innerHTML = formatVerticalZhuyin(data.soundA.zhuyin);
+            document.getElementById('meaning-a').textContent = data.soundA.meaning;
+            document.getElementById('speak-a-btn').onclick = () => speakText(`${data.soundA.ttsWord}，${data.soundA.words[0].tts || data.soundA.words[0].text}`);
+            document.getElementById('words-a').innerHTML = data.soundA.words.map(w => `
+                <button onclick="speakText('${w.tts || w.text}')" class="btn-bounce px-4 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-xl text-lg border border-amber-300 flex items-center gap-2">
+                    <span>${w.text}</span>
+                    <span class="text-sm text-amber-700">（${formatVerticalZhuyin(w.zhuyin)}）</span>
+                    <i class="fa-solid fa-volume-low text-amber-600 text-sm"></i>
+                </button>
+            `).join('');
+            document.getElementById('sentence-a').innerHTML = renderSentence(data.soundA.sentence);
+            document.getElementById('speak-sent-a').onclick = () => speakText(data.soundA.sentenceTts);
+
+            // 更新讀音二 (B)
+            document.getElementById('zhuyin-b-display').innerHTML = formatVerticalZhuyin(data.soundB.zhuyin);
+            document.getElementById('meaning-b').textContent = data.soundB.meaning;
+            document.getElementById('speak-b-btn').onclick = () => speakText(`${data.soundB.ttsWord}，${data.soundB.words[0].tts || data.soundB.words[0].text}`);
+            document.getElementById('words-b').innerHTML = data.soundB.words.map(w => `
+                <button onclick="speakText('${w.tts || w.text}')" class="btn-bounce px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-900 rounded-xl text-lg border border-blue-300 flex items-center gap-2">
+                    <span>${w.text}</span>
+                    <span class="text-sm text-blue-700">（${formatVerticalZhuyin(w.zhuyin)}）</span>
+                    <i class="fa-solid fa-volume-low text-blue-600 text-sm"></i>
+                </button>
+            `).join('');
+            document.getElementById('sentence-b').innerHTML = renderSentence(data.soundB.sentence);
+            document.getElementById('speak-sent-b').onclick = () => speakText(data.soundB.sentenceTts);
+        }
+
+        // ==========================================
+        // 6. 測驗邏輯控制 (可選字卡 + 隨機洗牌 + 計分 + 不報讀題目)
+        // ==========================================
+        let selectedQuizChars = new Set(polyphoneData.map(item => item.char));
+        let activeQuizList = [];
+        let wrongQuestionsList = [];
+        let currentQuizIdx = 0;
+        let score = 0;
+        let hasAnswered = false;
+
+        // 初始化測驗字卡勾選按鈕
+        function initQuizCharFilter() {
+            const container = document.getElementById('quiz-char-filter');
+            if (!container) return;
+            container.innerHTML = polyphoneData.map(item => {
+                const isSelected = selectedQuizChars.has(item.char);
+                return `
+                    <button onclick="toggleQuizChar('${item.char}')" 
+                        class="btn-bounce py-2.5 px-2 rounded-xl border-2 text-2xl transition flex items-center justify-center gap-1.5 ${
+                            isSelected 
+                            ? 'bg-indigo-600 border-indigo-700 text-white shadow-sm' 
+                            : 'bg-gray-50 border-gray-200 text-gray-500 hover:border-indigo-300'
+                        }">
+                        <i class="fa-solid ${isSelected ? 'fa-square-check' : 'fa-square'} text-base"></i>
+                        <span>${item.char}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const charCount = selectedQuizChars.size;
+            const filteredQuestions = quizQuestionsBank.filter(q => selectedQuizChars.has(q.char));
+            document.getElementById('selected-char-count').textContent = charCount;
+            document.getElementById('selected-q-count').textContent = filteredQuestions.length;
+        }
+
+        // 切換單一字卡勾選狀態並立即重新出題
+        function toggleQuizChar(char) {
+            if (selectedQuizChars.has(char)) {
+                selectedQuizChars.delete(char);
+            } else {
+                selectedQuizChars.add(char);
+            }
+            initQuizCharFilter();
+            startQuiz();
+        }
+
+        // 全選或全部取消字卡
+        function toggleAllQuizChars(selectAll) {
+            if (selectAll) {
+                selectedQuizChars = new Set(polyphoneData.map(item => item.char));
+            } else {
+                selectedQuizChars.clear();
+            }
+            initQuizCharFilter();
+            startQuiz();
+        }
+
+        // Fisher-Yates 洗牌演算法，讓每次測驗題目順序都隨機出現
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function startQuiz() {
+            window.speechSynthesis.cancel();
+            const warningEl = document.getElementById('quiz-filter-warning');
+            const filteredBank = quizQuestionsBank.filter(q => selectedQuizChars.has(q.char));
+
+            if (filteredBank.length === 0) {
+                warningEl.classList.remove('hidden');
+                document.getElementById('quiz-card').classList.add('hidden');
+                document.getElementById('quiz-result').classList.add('hidden');
+                document.getElementById('quiz-current-num').textContent = '0';
+                document.getElementById('quiz-total-num').textContent = '0';
+                document.getElementById('quiz-progress-bar').style.width = '0%';
+                return;
+            }
+
+            warningEl.classList.add('hidden');
+            activeQuizList = shuffleArray(filteredBank);
+            currentQuizIdx = 0;
+            score = 0;
+            document.getElementById('quiz-score').textContent = '0';
+            document.getElementById('quiz-live-score').textContent = '0';
+            document.getElementById('quiz-card').classList.remove('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+            document.getElementById('quiz-total-num').textContent = activeQuizList.length;
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            hasAnswered = false;
+            const q = activeQuizList[currentQuizIdx];
+            
+            // 更新進度條
+            document.getElementById('quiz-current-num').textContent = currentQuizIdx + 1;
+            const percent = ((currentQuizIdx + 1) / activeQuizList.length) * 100;
+            document.getElementById('quiz-progress-bar').style.width = `${percent}%`;
+
+            // 標記題目中的目標字為紅色放大
+            const highlightedSentence = q.sentence.replace(
+                `「${q.char}」`, 
+                `<span class="text-red-600 bg-red-100 px-2 py-0.5 rounded-xl border-b-4 border-red-400 mx-1 text-3xl sm:text-4xl">${q.char}</span>`
+            );
+            document.getElementById('quiz-question-text').innerHTML = highlightedSentence;
+
+            // 隱藏回饋與下一題按鈕
+            const feedbackEl = document.getElementById('quiz-feedback');
+            feedbackEl.classList.add('hidden');
+            document.getElementById('quiz-next-container').classList.add('hidden');
+
+            // 生成兩個大選項按鈕
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = q.options.map((opt, idx) => `
+                <button onclick="checkAnswer(${idx})" id="opt-btn-${idx}" 
+                    class="btn-bounce py-4 px-6 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border-4 border-indigo-200 text-3xl text-indigo-900 shadow-sm transition flex items-center justify-center">
+                    ${formatVerticalZhuyin(opt)}
+                </button>
+            `).join('');
+        }
+
+        function startQuiz(customList = null) {
+            window.speechSynthesis.cancel();
+            const warningEl = document.getElementById('quiz-filter-warning');
+            const sourceList = customList || quizQuestionsBank.filter(q => selectedQuizChars.has(q.char));
+
+            if (sourceList.length === 0) {
+                warningEl.classList.remove('hidden');
+                document.getElementById('quiz-card').classList.add('hidden');
+                document.getElementById('quiz-result').classList.add('hidden');
+                document.getElementById('quiz-current-num').textContent = '0';
+                document.getElementById('quiz-total-num').textContent = '0';
+                document.getElementById('quiz-progress-bar').style.width = '0%';
+                return;
+            }
+
+            warningEl.classList.add('hidden');
+            activeQuizList = shuffleArray(sourceList);
+            wrongQuestionsList = [];
+            currentQuizIdx = 0;
+            score = 0;
+            document.getElementById('quiz-score').textContent = '0';
+            document.getElementById('quiz-live-score').textContent = '0';
+            document.getElementById('quiz-card').classList.remove('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+            document.getElementById('quiz-total-num').textContent = activeQuizList.length;
+            loadQuestion();
+        }
+
+        // 只針對錯題重新挑戰
+        function retryWrongQuestions() {
+            if (wrongQuestionsList.length === 0) return;
+            const retryPool = wrongQuestionsList.map(item => item.question);
+            startQuiz(retryPool);
+        }
+
+        // 從錯題清單直接跳轉到該國字的學習字卡
+        function jumpToCharCard(char) {
+            const idx = polyphoneData.findIndex(item => item.char === char);
+            if (idx !== -1) {
+                switchTab('learn');
+                selectChar(idx);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        function loadQuestion() {
+            hasAnswered = false;
+            const q = activeQuizList[currentQuizIdx];
+            
+            // 更新進度條
+            document.getElementById('quiz-current-num').textContent = currentQuizIdx + 1;
+            const percent = ((currentQuizIdx + 1) / activeQuizList.length) * 100;
+            document.getElementById('quiz-progress-bar').style.width = `${percent}%`;
+
+            // 標記題目中的目標字為紅色放大
+            const highlightedSentence = q.sentence.replace(
+                `「${q.char}」`, 
+                `<span class="text-red-600 bg-red-100 px-2 py-0.5 rounded-xl border-b-4 border-red-400 mx-1 text-3xl sm:text-4xl">${q.char}</span>`
+            );
+            document.getElementById('quiz-question-text').innerHTML = highlightedSentence;
+
+            // 隱藏回饋與下一題按鈕
+            const feedbackEl = document.getElementById('quiz-feedback');
+            feedbackEl.classList.add('hidden');
+            document.getElementById('quiz-next-container').classList.add('hidden');
+
+            // 生成兩個大選項按鈕
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = q.options.map((opt, idx) => `
+                <button onclick="checkAnswer(${idx})" id="opt-btn-${idx}" 
+                    class="btn-bounce py-4 px-6 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border-4 border-indigo-200 text-3xl text-indigo-900 shadow-sm transition flex items-center justify-center">
+                    ${formatVerticalZhuyin(opt)}
+                </button>
+            `).join('');
+        }
+
+        function checkAnswer(selectedIndex) {
+            if (hasAnswered) return;
+            hasAnswered = true;
+
+            const q = activeQuizList[currentQuizIdx];
+            const isCorrect = selectedIndex === q.correctIndex;
+            const feedbackEl = document.getElementById('quiz-feedback');
+
+            // 鎖定按鈕並顯示對錯顏色
+            q.options.forEach((_, idx) => {
+                const btn = document.getElementById(`opt-btn-${idx}`);
+                btn.disabled = true;
+                if (idx === q.correctIndex) {
+                    btn.className = 'py-4 px-6 rounded-2xl bg-emerald-500 border-4 border-emerald-600 text-3xl text-white shadow-md flex items-center justify-center';
+                } else if (idx === selectedIndex && !isCorrect) {
+                    btn.className = 'py-4 px-6 rounded-2xl bg-rose-500 border-4 border-rose-600 text-3xl text-white shadow-md flex items-center justify-center opacity-85';
+                } else {
+                    btn.className = 'py-4 px-6 rounded-2xl bg-gray-100 border-4 border-gray-200 text-3xl text-gray-400 flex items-center justify-center';
+                }
+            });
+
+            if (isCorrect) {
+                score++;
+                const livePercentage = Math.round((score / activeQuizList.length) * 100);
+                document.getElementById('quiz-score').textContent = score;
+                document.getElementById('quiz-live-score').textContent = livePercentage;
+                feedbackEl.className = 'p-4 rounded-2xl text-lg bg-emerald-100 text-emerald-900 border-2 border-emerald-300';
+                feedbackEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-2"></i>${q.explanation}`;
+            } else {
+                // 記錄答錯的題目與學生選擇的錯誤選項
+                wrongQuestionsList.push({
+                    question: q,
+                    selectedOpt: q.options[selectedIndex],
+                    correctOpt: q.options[q.correctIndex]
+                });
+                feedbackEl.className = 'p-4 rounded-2xl text-lg bg-amber-100 text-amber-900 border-2 border-amber-300';
+                feedbackEl.innerHTML = `<i class="fa-solid fa-lightbulb text-amber-600 mr-2"></i>沒關係，再看一次喔！正確答案是「${formatVerticalZhuyin(q.options[q.correctIndex])}」。${q.explanation}`;
+            }
+
+            feedbackEl.classList.remove('hidden');
+            document.getElementById('quiz-next-container').classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            currentQuizIdx++;
+            if (currentQuizIdx < activeQuizList.length) {
+                loadQuestion();
+            } else {
+                showQuizResult();
+            }
+        }
+
+        function showQuizResult() {
+            const total = activeQuizList.length;
+            const percentage = Math.round((score / total) * 100);
+
+            document.getElementById('quiz-card').classList.add('hidden');
+            document.getElementById('quiz-result').classList.remove('hidden');
+            
+            document.getElementById('result-title-total').textContent = total;
+            document.getElementById('final-percentage').textContent = percentage;
+            document.getElementById('final-correct').textContent = score;
+            document.getElementById('final-total').textContent = total;
+            document.getElementById('final-stars').textContent = score;
+
+            let encouragement = '';
+            if (percentage === 100) {
+                encouragement = `🎉 太神啦！全部 ${total} 題滿分 100 分！你是無敵的多音字超級大師！`;
+            } else if (percentage >= 80) {
+                encouragement = `🌟 好厲害喔！拿到 ${percentage} 分！你已經掌握絕大多數的多音字囉！`;
+            } else if (percentage >= 60) {
+                encouragement = `👍 表現很棒！拿到 ${percentage} 分！把錯題小筆記再看一次，下次一定能拿 100 分！`;
+            } else {
+                encouragement = `💖 努力完成 ${total} 題挑戰真不簡單！看看下面的錯題小筆記，再挑戰一次吧！`;
+            }
+            document.getElementById('result-encouragement').textContent = encouragement;
+
+            // 渲染錯誤題目複習清單
+            const wrongContainer = document.getElementById('wrong-questions-container');
+            const wrongListEl = document.getElementById('wrong-questions-list');
+            const retryWrongBtn = document.getElementById('retry-wrong-btn');
+
+            if (wrongQuestionsList.length > 0) {
+                wrongContainer.classList.remove('hidden');
+                retryWrongBtn.classList.remove('hidden');
+                document.getElementById('wrong-count').textContent = wrongQuestionsList.length;
+                document.getElementById('retry-wrong-count').textContent = wrongQuestionsList.length;
+
+                wrongListEl.innerHTML = wrongQuestionsList.map((item, idx) => {
+                    const q = item.question;
+                    const highlightedSentence = q.sentence.replace(
+                        `「${q.char}」`,
+                        `<span class="text-rose-600 bg-rose-100 px-2 py-0.5 rounded-lg border-b-2 border-rose-400 mx-1">${q.char}</span>`
+                    );
+                    return `
+                        <div class="bg-white rounded-2xl p-4 sm:p-5 border-2 border-rose-200 shadow-sm space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="px-3 py-1 bg-rose-100 text-rose-800 rounded-xl text-base">錯題 ${idx + 1}・國字「${q.char}」</span>
+                                <button onclick="jumpToCharCard('${q.char}')" class="btn-bounce px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-xl text-base border border-amber-300 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-book-open text-amber-600"></i>
+                                    <span>看「${q.char}」字卡</span>
+                                </button>
+                            </div>
+                            <div class="text-xl sm:text-2xl text-gray-800 leading-relaxed">
+                                ${highlightedSentence}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-4 pt-1 text-lg">
+                                <div class="px-3 py-1.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 flex items-center gap-2">
+                                    <i class="fa-solid fa-xmark"></i>
+                                    <span>你的選擇：</span>
+                                    <span class="text-2xl">${formatVerticalZhuyin(item.selectedOpt)}</span>
+                                </div>
+                                <div class="px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-check"></i>
+                                    <span>正確讀音：</span>
+                                    <span class="text-2xl">${formatVerticalZhuyin(item.correctOpt)}</span>
+                                </div>
+                            </div>
+                            <div class="text-base text-gray-600 bg-gray-50 p-3 rounded-xl border border-gray-200">
+                                💡 ${q.explanation}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                wrongContainer.classList.add('hidden');
+                retryWrongBtn.classList.add('hidden');
+                wrongListEl.innerHTML = '';
+            }
+        }
+
+        // ==========================================
+        // 7. 分頁切換與注音開關
+        // ==========================================
+        function switchTab(tabName) {
+            window.speechSynthesis.cancel(); // 切換分頁時停止語音
+
+            // 隱藏所有區塊
+            document.getElementById('learn-section').classList.add('hidden');
+            document.getElementById('quiz-section').classList.add('hidden');
+            document.getElementById('worksheet-section').classList.add('hidden');
+
+            // 重置所有分頁按鈕樣式
+            ['learn', 'quiz', 'worksheet'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-sm sm:text-base text-gray-600 hover:text-gray-900 transition';
+            });
+
+            // 顯示選中區塊與高亮按鈕
+            document.getElementById(`${tabName}-section`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-sm sm:text-base bg-amber-500 text-white shadow transition';
+
+            if (tabName === 'quiz') {
+                startQuiz();
+            }
+        }
+
+        let isZhuyinVisible = true;
+        function toggleZhuyin() {
+            isZhuyinVisible = !isZhuyinVisible;
+            const body = document.body;
+            const btnText = document.getElementById('zhuyin-btn-text');
+            if (isZhuyinVisible) {
+                body.classList.remove('hide-zhuyin');
+                btnText.textContent = '注音：顯示中';
+            } else {
+                body.classList.add('hide-zhuyin');
+                btnText.textContent = '注音：已隱藏';
+            }
+        }
+
+        // ==========================================
+        // 8. 頁面載入初始化
+        // ==========================================
+        window.onload = function() {
+            initSelector();
+            selectChar(0);
+            initQuizCharFilter();
+            // 將紙本學習單中的所有注音轉換為直向排列
+            document.querySelectorAll('.js-v-zhuyin').forEach(el => {
+                el.innerHTML = formatVerticalZhuyin(el.textContent);
+            });
+        };
+    </script>
+</body>
+</html>
