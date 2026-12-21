@@ -174,7 +174,23 @@
                     <div class="text-3xl bg-white/20 p-2.5 rounded-xl">🐉</div>
                     <div>
                         <div class="text-lg sm:text-xl font-black">終極全題庫副本</div>
-                        <div class="text-rose-50 text-xs sm:text-sm font-medium">挑戰兩張考卷全部 34 題</div>
+                        <div class="text-rose-50 text-xs sm:text-sm font-medium">挑戰全部四張考卷（68 題）</div>
+                    </div>
+                </button>
+
+                <button onclick="startGame('unit3')" class="game-btn bg-gradient-to-b from-teal-500 to-teal-600 hover:from-teal-400 hover:to-teal-500 text-white rounded-2xl p-4 text-left flex items-center gap-3 border-2 border-teal-300">
+                    <div class="text-3xl bg-white/20 p-2.5 rounded-xl">🏮</div>
+                    <div>
+                        <div class="text-lg sm:text-xl font-black">第三單元特訓</div>
+                        <div class="text-teal-50 text-xs sm:text-sm font-medium">老街與信仰（共 17 題）</div>
+                    </div>
+                </button>
+
+                <button onclick="startGame('unit4')" class="game-btn bg-gradient-to-b from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 text-white rounded-2xl p-4 text-left flex items-center gap-3 border-2 border-orange-300">
+                    <div class="text-3xl bg-white/20 p-2.5 rounded-xl">🎆</div>
+                    <div>
+                        <div class="text-lg sm:text-xl font-black">第四單元特訓</div>
+                        <div class="text-orange-50 text-xs sm:text-sm font-medium">祭典與節慶（共 17 題）</div>
                     </div>
                 </button>
 
@@ -182,7 +198,7 @@
                     <div class="text-3xl bg-white/20 p-2.5 rounded-xl">🔮</div>
                     <div>
                         <div class="text-lg sm:text-xl font-black">真偽水晶球</div>
-                        <div class="text-emerald-50 text-xs sm:text-sm font-medium">專攻是非題（共 16 題）</div>
+                        <div class="text-emerald-50 text-xs sm:text-sm font-medium">專攻是非題（共 32 題）</div>
                     </div>
                 </button>
 
@@ -190,14 +206,14 @@
                     <div class="text-3xl bg-white/20 p-2.5 rounded-xl">📜</div>
                     <div>
                         <div class="text-lg sm:text-xl font-black">智慧卷軸考驗</div>
-                        <div class="text-indigo-50 text-xs sm:text-sm font-medium">專攻選擇題（共 16 題）</div>
+                        <div class="text-indigo-50 text-xs sm:text-sm font-medium">專攻選擇題（共 32 題）</div>
                     </div>
                 </button>
             </div>
 
             <button onclick="startGame('check')" class="game-btn w-full bg-gradient-to-b from-purple-600 to-purple-700 hover:from-purple-500 hover:to-purple-600 text-white rounded-2xl p-3.5 text-center flex items-center justify-center gap-2 border-2 border-purple-300">
                 <span class="text-2xl">🌈</span>
-                <span class="text-base sm:text-lg font-black">彩虹橋傳說 ＆ 人生階段節日（複選封印）</span>
+                <span class="text-base sm:text-lg font-black">複選封印總整理（全部 4 大勾選題）</span>
             </button>
         </div>
 
@@ -624,6 +640,252 @@
                 ],
                 answer: [0, 2, 3],
                 explanation: '在彩虹橋傳說中，受敬重的領袖死後化為彩虹橋，提醒族人要遵守祖訓，死後才能通過彩虹橋與祖靈相聚。（傳統上織布是女性的工作，非男生向女生學習。）'
+            },
+
+            // --- 第03單元 是非題 (8題) ---
+            {
+                id: '03-tf-1', source: '第三單元', type: 'tf',
+                question: '早期排灣族在征戰回來時會舉行戰祭，祈求天神的保佑，並勉勵族人共同守護全族。',
+                answer: false,
+                explanation: '錯誤！「戰祭（Mayasvi）」是鄒族的重要傳統祭典，不是排灣族喔！'
+            },
+            {
+                id: '03-tf-2', source: '第三單元', type: 'tf',
+                question: '從老街的傳統建築、傳統糕餅等，可以了解當地的風土民情，這些都是值得好好保存的文化。',
+                answer: true,
+                explanation: '正確！老街保存了當地的歷史建築、飲食與風土民情，是非常珍貴的文化資產。'
+            },
+            {
+                id: '03-tf-3', source: '第三單元', type: 'tf',
+                question: '老街是各種貨物交易的地方。',
+                answer: true,
+                explanation: '沒錯！老街是家鄉早期商業交易與貨物買賣非常熱絡的地方。'
+            },
+            {
+                id: '03-tf-4', source: '第三單元', type: 'tf',
+                question: '漢人常會興建三合院來祭拜祖靈，以祈求平安與豐收。',
+                answer: false,
+                explanation: '錯誤！三合院是漢人傳統的居住建築；漢人祭拜神明與祈求平安的場所是「廟宇」。'
+            },
+            {
+                id: '03-tf-5', source: '第三單元', type: 'tf',
+                question: '鹿港老街經過重新規畫後，增加許多東南亞商店，顯現出多元文化的風貌，吸引很多遊客去觀光。',
+                answer: false,
+                explanation: '錯誤！增加許多東南亞商店、展現多元文化風貌的是「印尼街（中和華新街）」或部分新住民聚落；鹿港老街則以保存早期閩南式建築著稱。'
+            },
+            {
+                id: '03-tf-6', source: '第三單元', type: 'tf',
+                question: '家鄉居民參加廟宇舉辦的各種祭典活動，除了可以祈求平安，也可以聯絡彼此的感情。',
+                answer: true,
+                explanation: '正確！廟宇不只是信仰中心，廟會活動也能凝聚地方居民、聯絡感情。'
+            },
+            {
+                id: '03-tf-7', source: '第三單元', type: 'tf',
+                question: '石板屋建築是三峽老街的特色。',
+                answer: false,
+                explanation: '錯誤！石板屋是排灣族與魯凱族的傳統建築；三峽老街的特色則是紅磚與巴洛克式牌樓建築。'
+            },
+            {
+                id: '03-tf-8', source: '第三單元', type: 'tf',
+                question: '祖靈和自然界的神靈是原住民族傳統信仰的對象，原住民族會以不同的祭典或儀式來表達敬畏，祈求保佑。',
+                answer: true,
+                explanation: '答對了！原住民族敬畏自然與祖靈，透過各族獨特的祭典儀式祈求平安與豐收。'
+            },
+
+            // --- 第03單元 選擇題 (8題) ---
+            {
+                id: '03-mc-1', source: '第三單元', type: 'mc',
+                question: '早期原住民族的生活中，哪些情形會舉行祭典或儀式？',
+                options: ['族人出生或死亡', '神明繞境', '媽祖誕辰', '祈求考試順利'],
+                answer: 0,
+                explanation: '原住民族在族人出生、成年、結婚或死亡，以及農耕、狩獵等重要時刻會舉行祭典或儀式。'
+            },
+            {
+                id: '03-mc-2', source: '第三單元', type: 'mc',
+                question: '老街建築常見的騎樓具有下列何種功能？',
+                options: ['文藝表演', '儲存貨物', '祭祀祖先', '遮陽避雨'],
+                answer: 3,
+                explanation: '騎樓是供行人通行、遮陽避雨的空間，不能拿來堆放貨物喔！'
+            },
+            {
+                id: '03-mc-3', source: '第三單元', type: 'mc',
+                question: '家鄉發展的過程中，下列哪個地方容易聚集人潮，吸引商人到附近進行貨物買賣？',
+                options: ['農田', '廟宇', '三合院', '石板屋'],
+                answer: 1,
+                explanation: '早期的廟宇常常聚集信眾與人潮，因此吸引商人前來擺攤做生意，慢慢發展成熱鬧的老街。'
+            },
+            {
+                id: '03-mc-4', source: '第三單元', type: 'mc',
+                question: '週末時，宇軒常和家人到某一個地方做禮拜，和大家一起禱告、唱詩歌，請問他們最可能是去了下列哪一個地方？',
+                options: ['土地公廟', '媽祖廟', '教會', '廟前廣場'],
+                answer: 2,
+                explanation: '做禮拜、禱告、唱詩歌是基督教（或天主教）在「教會／教堂」進行的宗教活動。'
+            },
+            {
+                id: '03-mc-5', source: '第三單元', type: 'mc',
+                question: '下列哪一位神明又被信眾稱呼為「福德正神」？',
+                options: ['土地公', '天上聖母', '媽祖', '玉皇大帝'],
+                answer: 0,
+                explanation: '「福德正神」就是大家熟悉的土地公；媽祖則稱為天上聖母。'
+            },
+            {
+                id: '03-mc-6', source: '第三單元', type: 'mc',
+                question: '老街的店家通常將哪裡當作起居作息的場所？',
+                options: ['店鋪前方', '離店鋪很遠的住家', '店鋪後方或樓上', '廟宇裡'],
+                answer: 2,
+                explanation: '老街的建築通常是前店後宅（或樓下開店、樓上居住），方便照顧生意與生活。'
+            },
+            {
+                id: '03-mc-7', source: '第三單元', type: 'mc',
+                question: '目前臺灣各地的老街改變情形，符合哪一項敘述？',
+                options: ['在政府重新規畫下，都保留原始風貌', '都改建為東南亞特色街道', '各地老街已經找不到特色產品', '有些沒落，有些新舊商店並存'],
+                answer: 3,
+                explanation: '隨著時代變遷，臺灣的老街有的逐漸沒落，有的則成功轉型，形成新舊商店並存的觀光特色。'
+            },
+            {
+                id: '03-mc-8', source: '第三單元', type: 'mc',
+                question: '泰雅族的傳說中，相信自己成為正直、有用的人，在過世後，可以通過下列何者與祖靈相聚？',
+                options: ['彩色橋', '彩虹橋', '泰雅橋', '琉璃橋'],
+                answer: 1,
+                explanation: '泰雅族的「彩虹橋傳說」教導族人要正直善良、遵守祖訓，死後就能通過彩虹橋與祖靈相聚。'
+            },
+
+            // --- 第03單元 勾選題 (1題複選) ---
+            {
+                id: '03-ck-1', source: '第三單元', type: 'check',
+                question: '大多數的信仰，都傳遞什麼樣的觀念，讓社會更和諧？（請勾選所有正確選項）',
+                options: [
+                    '做人做事只要考量自己的利益就好',
+                    '鼓勵人們修身養性',
+                    '常做好事，樂於幫助別人',
+                    '做事遇到挫折，要將過錯推給別人',
+                    '遇到困難不逃避，勇敢面對'
+                ],
+                answer: [1, 2, 4],
+                explanation: '大多數的信仰都勸人向善，鼓勵大家修身養性、樂於助人，並且勇敢面對困難！'
+            },
+
+            // --- 第04單元 是非題 (8題) ---
+            {
+                id: '04-tf-1', source: '第四單元', type: 'tf',
+                question: '原住民族各族的傳統信仰都相同，因此祭典都是以傳統歌舞為主。',
+                answer: false,
+                explanation: '錯誤！原住民族各族都有自己獨特的信仰、祭典與儀式，並非全部相同。'
+            },
+            {
+                id: '04-tf-2', source: '第四單元', type: 'tf',
+                question: '農民曆上適合種植與捕撈的時期來自傳統經驗，與現今情況不一定相同。',
+                answer: true,
+                explanation: '正確！農民曆是前人的經驗累積，但現代因為氣候變遷與科技進步，實際情況可能有所不同。'
+            },
+            {
+                id: '04-tf-3', source: '第四單元', type: 'tf',
+                question: '原住民族以文字、書籍記錄農耕、狩獵、祭祀等活動的時間及內容，作為安排生活作息的依據。',
+                answer: false,
+                explanation: '錯誤！早期原住民族多半透過「口耳相傳」或「木刻畫曆（如布農族）」來記錄，而不是用文字書籍喔！'
+            },
+            {
+                id: '04-tf-4', source: '第四單元', type: 'tf',
+                question: '端午節是國曆的1月15日，通常會進行圍爐，也有守歲、放水燈等習俗。',
+                answer: false,
+                explanation: '錯誤！端午節是「農曆5月5日」，習俗是划龍舟、吃粽子；圍爐守歲是除夕，放水燈是中元節。'
+            },
+            {
+                id: '04-tf-5', source: '第四單元', type: 'tf',
+                question: '潑水節是泰國傳統的新年習俗，潑水象徵洗去過去一年的不順利，祈求新的一年好運到來。',
+                answer: true,
+                explanation: '正確！潑水節充滿祝福的意義，互相潑水代表洗去厄運、迎接好運。'
+            },
+            {
+                id: '04-tf-6', source: '第四單元', type: 'tf',
+                question: '元宵節是春節慶祝活動的尾聲，通常會舉辦燈會，有猜燈謎、吃元宵等習俗活動。',
+                answer: true,
+                explanation: '沒錯！農曆正月十五是元宵節，又稱小過年，賞花燈、猜燈謎與吃元宵都是特色習俗。'
+            },
+            {
+                id: '04-tf-7', source: '第四單元', type: 'tf',
+                question: '透過不同的現代節日，可以表達我們對各種事物的重視，也可以豐富家鄉的生活。',
+                answer: true,
+                explanation: '答對了！現代節日如兒童節、地球日、母親節等，都能提醒我們重視不同的人事物。'
+            },
+            {
+                id: '04-tf-8', source: '第四單元', type: 'tf',
+                question: '原住民族的祖先觀察自然變化發明農民曆，用來安排生活作息、工作及節慶等。',
+                answer: false,
+                explanation: '錯誤！「農民曆」是漢人的祖先觀察自然變化所編訂的，不是原住民族發明的喔！'
+            },
+
+            // --- 第04單元 選擇題 (8題) ---
+            {
+                id: '04-mc-1', source: '第四單元', type: 'mc',
+                question: '下列何者是除夕的習俗活動？',
+                options: ['掃墓祭祖', '吃月餅', '賞花燈', '發壓歲錢'],
+                answer: 3,
+                explanation: '除夕會圍爐、守歲與發壓歲錢；掃墓是清明節，吃月餅是中秋節，賞花燈是元宵節。'
+            },
+            {
+                id: '04-mc-2', source: '第四單元', type: 'mc',
+                question: '下列關於傳統生活作息的敘述，哪一項正確？',
+                options: ['白天是主要工作的時間', '日入而作，日出而息', '配合宗教信仰進行安排', '原住民族與漢人的作息相同'],
+                answer: 0,
+                explanation: '傳統生活是「日出而作，日入而息」，白天才是主要工作的時間。'
+            },
+            {
+                id: '04-mc-3', source: '第四單元', type: 'mc',
+                question: '原住民族與漢人的傳統祭典或節慶含有許多意義，下列何者「錯誤」？',
+                options: ['感謝天地', '敬神祭祖', '鼓勵向惡', '家人團圓'],
+                answer: 2,
+                explanation: '傳統祭典與節慶都是勸人「向善」，絕對不會鼓勵向惡喔！'
+            },
+            {
+                id: '04-mc-4', source: '第四單元', type: 'mc',
+                question: '下列何者是漢人安排傳統生活作息、工作及節慶等內容的依據？',
+                options: ['農民曆', '陽曆', '口耳相傳', '木刻畫曆'],
+                answer: 0,
+                explanation: '漢人的傳統生活與節慶主要是依據「農民曆」；現代則是依據陽曆與星期制。'
+            },
+            {
+                id: '04-mc-5', source: '第四單元', type: 'mc',
+                question: '下列哪一個漢人的傳統節日，有放水燈的習俗活動？',
+                options: ['元宵節', '中元節', '中秋節', '端午節'],
+                answer: 1,
+                explanation: '「中元節（農曆7月15日）」會有普渡與放水燈的習俗活動。'
+            },
+            {
+                id: '04-mc-6', source: '第四單元', type: 'mc',
+                question: '「吃月餅」是下列哪一個漢人傳統節日的習俗活動？',
+                options: ['除夕', '元宵節', '端午節', '中秋節'],
+                answer: 3,
+                explanation: '中秋節大家會賞月、吃月餅和柚子，象徵全家團圓。'
+            },
+            {
+                id: '04-mc-7', source: '第四單元', type: 'mc',
+                question: '關於清明節的敘述，下列哪一項「錯誤」？',
+                options: ['是祭祀祖先的日子', '有划龍舟的習俗活動', '會到先人墓地掃墓祭祖', '具有追思親人的意義'],
+                answer: 1,
+                explanation: '「划龍舟」是端午節的習俗，不是清明節喔！'
+            },
+            {
+                id: '04-mc-8', source: '第四單元', type: 'mc',
+                question: '關於現代節日的敘述，下列哪一項正確？',
+                options: ['和平紀念日是屬於各行各業的節日', '世界閱讀日常舉辦淨灘活動', '父親節提醒我們表達對父親的敬愛', '沒有信仰基督教的人禁止參加耶誕節的活動'],
+                answer: 2,
+                explanation: '父親節（8月8日）是為了提醒我們表達對父親的感謝與敬愛！'
+            },
+
+            // --- 第04單元 勾選題 (1題複選) ---
+            {
+                id: '04-ck-1', source: '第四單元', type: 'check',
+                question: '下列關於原住民族祭典的描述，請勾選所有正確的敘述：',
+                options: [
+                    '邵族在春季時舉行播種祭',
+                    '阿美族在豐年祭以傳統歌舞感謝上天',
+                    '太魯閣族以感恩祭感謝祖先的保佑',
+                    '卑南族的男子在大獵祭結束狩獵考驗後，會被戴上花環迎接',
+                    '雅美族（達悟族）以戰祭祈求征戰勝利'
+                ],
+                answer: [0, 1, 2, 3],
+                explanation: '前四項敘述皆正確！而戰祭是「鄒族」的祭典，雅美族（達悟族）的特色祭典則是「飛魚祭」喔。'
             }
         ];
 
@@ -790,6 +1052,12 @@
             } else if (mode === 'all_full') {
                 activeQuestions = shuffle(QUESTION_BANK);
                 modeLabel = '終極全題庫';
+            } else if (mode === 'unit3') {
+                activeQuestions = shuffle(QUESTION_BANK.filter(q => q.source === '第三單元'));
+                modeLabel = '第三單元特訓';
+            } else if (mode === 'unit4') {
+                activeQuestions = shuffle(QUESTION_BANK.filter(q => q.source === '第四單元'));
+                modeLabel = '第四單元特訓';
             } else if (mode === 'tf') {
                 activeQuestions = shuffle(QUESTION_BANK.filter(q => q.type === 'tf'));
                 modeLabel = '真偽水晶球';
@@ -798,7 +1066,7 @@
                 modeLabel = '智慧卷軸考驗';
             } else if (mode === 'check') {
                 activeQuestions = shuffle(QUESTION_BANK.filter(q => q.type === 'check'));
-                modeLabel = '彩虹橋複選封印';
+                modeLabel = '複選封印總整理';
             }
 
             currentModeLabel = modeLabel;
