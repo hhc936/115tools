@@ -495,10 +495,22 @@
       // 收集語詞庫（將所有題目的語詞打散供學生挑選）
       const bankWords = shuffle(cw.placed.map(p => p.word));
 
-      // 自動縮減「整列都是空白」的間隔列高度（縮為 0.45 倍格子大小），有效利用 A4 垂直空間
+      // 動態計算「整列都是空白」的間隔列高度，確保格子與底下的語詞庫都能完整留在同一張 A4 紙內
+      const filledRowsCount = cw.grid.filter(row => row.some(cell => cell !== null)).length;
+      const emptyRowsCount = cw.rows - filledRowsCount;
+      // 左欄可用高度約 17.0cm，扣除語詞庫預估高度（約 2.2cm ~ 3.0cm）
+      const estBankHeight = (!isAnswerSheet && showWordBank) ? (bankWords.length > 10 ? 3.0 : 2.1) : 0.4;
+      const availForGridCm = 17.0 - estBankHeight - (isAnswerSheet ? 0 : 0.8);
+      let gapRatio = 0.45;
+      if (emptyRowsCount > 0) {
+        const neededEmptyCm = availForGridCm - filledRowsCount * size;
+        const calcRatio = neededEmptyCm / (emptyRowsCount * size);
+        // 限制間距比例在 0.16 ~ 0.45 倍之間，既不重疊又能保留足夠空間給語詞庫
+        gapRatio = Math.max(0.16, Math.min(0.45, calcRatio));
+      }
       const rowHeights = Array.from({ length: cw.rows }, (_, r) => {
         const hasChar = cw.grid[r].some(cell => cell !== null);
-        return hasChar ? `${size}cm` : `${(size * 0.45).toFixed(2)}cm`;
+        return hasChar ? `${size}cm` : `${(size * gapRatio).toFixed(2)}cm`;
       });
 
       // 產生格子 HTML（使用公分 cm 為單位，確保列印尺寸精準）
@@ -567,16 +579,16 @@
 
       // 語詞庫區塊
       const wordBankHtml = (!isAnswerSheet && showWordBank) ? `
-        <div class="mt-2.5 p-2 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50/70">
-          <div class="text-[11px] font-bold text-slate-700 mb-1.5">語詞庫（共 ${bankWords.length} 個語詞，請選擇填入格子）</div>
-          <div class="flex flex-wrap gap-1.5">
-            ${bankWords.map(word => `<span class="inline-flex items-center justify-center px-2.5 py-0.5 bg-white border border-slate-400 rounded font-bold text-sm text-[#0f2e36] shadow-sm">${word}</span>`).join('')}
+        <div class="mt-1.5 p-2 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50/70">
+          <div class="text-[11px] font-bold text-slate-700 mb-1">語詞庫（共 ${bankWords.length} 個語詞，請選擇填入格子）</div>
+          <div class="flex flex-wrap gap-1">
+            ${bankWords.map(word => `<span class="inline-flex items-center justify-center px-2 py-0.5 bg-white border border-slate-400 rounded font-bold text-sm text-[#0f2e36] shadow-sm">${word}</span>`).join('')}
           </div>
         </div>` : '';
 
       // 線上互動檢查按鈕（列印時隱藏）
       const interactiveBtns = !isAnswerSheet ? `
-        <div class="no-print mt-2 flex flex-wrap items-center justify-center gap-2">
+        <div class="no-print mt-1.5 flex flex-wrap items-center justify-center gap-2">
           <button onclick="checkAnswers(this)" class="bg-[#0d7c86] hover:bg-[#0b6870] text-white text-xs font-bold px-4 py-1.5 rounded-lg shadow transition">
             檢查答案
           </button>
