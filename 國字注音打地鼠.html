@@ -444,7 +444,7 @@
 
             <!-- 說明列與自動補齊注音按鈕 -->
             <div class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-2 text-xs sm:text-sm text-amber-900">
-                <div>格式：每行一題 <span class="font-bold text-rose-600">國字, 注音, 造詞</span>（可先打國字）</div>
+                <div>格式：每行一題 <span class="font-bold text-rose-600">國字, 注音, 造詞</span>（直接貼上一串生字會自動一字一行）</div>
                 <button type="button" onclick="autoFillZhuyin()" class="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl font-bold text-xs sm:text-sm shadow cursor-pointer">
                     ✨ 自動補齊注音
                 </button>
@@ -1117,6 +1117,36 @@
             textarea.focus();
         }
 
+        // 監聽貼上事件：若貼上的是一串連續生字（不含逗號與換行），自動拆成「一字一行」
+        function initSmartPaste() {
+            const textarea = document.getElementById('vocabInput');
+            if (!textarea) return;
+            textarea.addEventListener('paste', (e) => {
+                const pasted = (e.clipboardData || window.clipboardData).getData('text');
+                if (!pasted) return;
+                const trimmed = pasted.trim();
+
+                // 若貼上內容不包含逗號與換行，且長度大於 1 個字，判斷為連續生字
+                if (!trimmed.includes(',') && !trimmed.includes('，') && !trimmed.includes('\n')) {
+                    // 過濾掉空白與常見標點，只留下國字
+                    const chars = Array.from(trimmed).filter(ch => !/[\s、。；：！？」』「『（）()【】\[\],，.!?]/.test(ch));
+                    if (chars.length > 1) {
+                        e.preventDefault();
+                        const formatted = chars.join('\n');
+                        const start = textarea.selectionStart;
+                        const end = textarea.selectionEnd;
+                        const current = textarea.value;
+                        const prefix = (start > 0 && current[start - 1] !== '\n') ? '\n' : '';
+                        const suffix = (end < current.length && current[end] !== '\n') ? '\n' : '';
+                        textarea.value = current.substring(0, start) + prefix + formatted + suffix + current.substring(end);
+                        const newPos = start + prefix.length + formatted.length;
+                        textarea.selectionStart = textarea.selectionEnd = newPos;
+                        showSettingsStatus(`已自動將 ${chars.length} 個生字排成一字一行，可接著按「自動補齊注音」！`);
+                    }
+                }
+            });
+        }
+
         function pinyinNumToZhuyin(py) {
             if (!py) return '';
             py = py.toLowerCase().trim();
@@ -1243,6 +1273,7 @@
         function bootGame() {
             initHoles();
             initBopomofoKeyboard();
+            initSmartPaste();
             renderLessonSelects();
             pickNextTarget();
         }
