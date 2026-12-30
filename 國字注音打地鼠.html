@@ -465,8 +465,15 @@
             <div id="settingsStatus" class="text-sm font-bold text-center h-5 mb-2"></div>
 
             <!-- 底部按鈕 -->
-            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
-                <button onclick="resetToDefault()" class="text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-600 underline cursor-pointer">恢復預設範例</button>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="exportAllLessons()" class="px-3 py-1.5 bg-sky-100 hover:bg-sky-200 text-sky-700 border border-sky-300 rounded-xl font-bold text-xs sm:text-sm cursor-pointer">📥 匯出全部</button>
+                    <label class="px-3 py-1.5 bg-teal-100 hover:bg-teal-200 text-teal-700 border border-teal-300 rounded-xl font-bold text-xs sm:text-sm cursor-pointer">
+                        📤 匯入題庫
+                        <input type="file" id="importFileInput" accept=".json" onchange="importLessons(event)" class="hidden">
+                    </label>
+                    <button onclick="resetToDefault()" class="text-xs font-bold text-slate-400 hover:text-slate-600 underline cursor-pointer ml-1">恢復預設</button>
+                </div>
                 <div class="flex gap-2">
                     <button onclick="closeSettings()" class="btn-pill px-5 py-2 bg-white text-slate-800 font-bold rounded-full text-sm">關閉</button>
                     <button onclick="saveCurrentLessonFromEditor()" class="btn-pill px-6 py-2 bg-[#ff6b6b] text-white font-black rounded-full text-sm">儲存並套用</button>
@@ -1084,27 +1091,51 @@
             showSettingsStatus('已恢復預設範例題庫！');
         }
 
-        function initBopomofoKeyboard() {
-            const container = document.getElementById('bopomofoKeyboard');
-            if (!container) return;
-            const tones = ['ˊ', 'ˇ', 'ˋ', '˙', '，'];
-            const cleanSymbols = [
-                'ㄅ','ㄆ','ㄇ','ㄈ','ㄉ','ㄊ','ㄋ','ㄌ',
-                'ㄍ','ㄎ','ㄏ','ㄐ','ㄑ','ㄒ',
-                'ㄓ','ㄔ','ㄕ','ㄖ','ㄗ','ㄘ','ㄙ',
-                'ㄧ','ㄨ','ㄩ',
-                'ㄚ','ㄛ','ㄜ','ㄝ','ㄞ','ㄟ','ㄠ','ㄡ',
-                'ㄢ','ㄣ','ㄤ','ㄥ','ㄦ'
-            ];
+        // 匯出全部課次為 JSON 檔案，方便傳到其他平板
+        function exportAllLessons() {
+            try {
+                const dataStr = JSON.stringify(lessons, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'zhuyin_lessons.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showSettingsStatus(`已匯出全部 ${lessons.length} 課題庫（zhuyin_lessons.json）！`);
+            } catch (e) {
+                showSettingsStatus('匯出失敗，請再試一次。', true);
+            }
+        }
 
-            let html = '';
-            tones.forEach(t => {
-                html += `<button type="button" onclick="insertSymbol('${t}')" class="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 border border-rose-400 rounded-lg font-black text-rose-700 text-base cursor-pointer">${t}</button>`;
-            });
-            cleanSymbols.forEach(s => {
-                html += `<button type="button" onclick="insertSymbol('${s}')" class="px-2 py-1 bg-white hover:bg-amber-100 border border-slate-300 rounded-lg font-bold text-slate-800 text-sm cursor-pointer">${s}</button>`;
-            });
-            container.innerHTML = html;
+        // 從 JSON 檔案匯入題庫
+        function importLessons(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].vocab) {
+                        lessons = parsed;
+                        currentLessonId = lessons[0].id;
+                        vocabList = lessons[0].vocab;
+                        saveLessonsToStorage();
+                        renderLessonSelects();
+                        loadLessonIntoEditor(currentLessonId);
+                        pickNextTarget();
+                        showSettingsStatus(`✨ 成功匯入 ${lessons.length} 課題庫！`);
+                    } else {
+                        showSettingsStatus('檔案格式不正確，請選擇原本匯出的題庫檔。', true);
+                    }
+                } catch (err) {
+                    showSettingsStatus('讀取檔案失敗，請確認檔案是否為 .json。', true);
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
         }
 
         function insertSymbol(sym) {
@@ -1115,6 +1146,29 @@
             textarea.value = text.substring(0, start) + sym + text.substring(end);
             textarea.selectionStart = textarea.selectionEnd = start + sym.length;
             textarea.focus();
+        }
+
+        // 初始化注音小幫手快捷鍵盤（聲調放在最前方紅色按鈕）
+        function initBopomofoKeyboard() {
+            const container = document.getElementById('bopomofoKeyboard');
+            if (!container) return;
+            const tones = ['ˊ', 'ˇ', 'ˋ', '˙', ', '];
+            const symbols = [
+                'ㄅ', 'ㄆ', 'ㄇ', 'ㄈ', 'ㄉ', 'ㄊ', 'ㄋ', 'ㄌ', 'ㄍ', 'ㄎ', 'ㄏ',
+                'ㄐ', 'ㄑ', 'ㄒ', 'ㄓ', 'ㄔ', 'ㄕ', 'ㄖ', 'ㄗ', 'ㄘ', 'ㄙ',
+                'ㄧ', 'ㄨ', 'ㄩ', 'ㄚ', 'ㄛ', 'ㄜ', 'ㄝ', 'ㄞ', 'ㄟ', 'ㄠ', 'ㄡ',
+                'ㄢ', 'ㄣ', 'ㄤ', 'ㄥ', 'ㄦ'
+            ];
+
+            let html = '';
+            tones.forEach(t => {
+                const label = t === ', ' ? '，' : t;
+                html += `<button type="button" onclick="insertSymbol('${t}')" class="w-8 h-8 sm:w-9 sm:h-9 bg-rose-100 hover:bg-rose-200 text-rose-600 border border-rose-300 rounded-lg font-bold text-base flex items-center justify-center cursor-pointer active:scale-95 transition">${label}</button>`;
+            });
+            symbols.forEach(s => {
+                html += `<button type="button" onclick="insertSymbol('${s}')" class="w-8 h-8 sm:w-9 sm:h-9 bg-white hover:bg-amber-100 text-slate-800 border border-slate-300 rounded-lg font-bold text-base flex items-center justify-center cursor-pointer active:scale-95 transition">${s}</button>`;
+            });
+            container.innerHTML = html;
         }
 
         // 監聽貼上事件：若貼上的是一串連續生字（不含逗號與換行），自動拆成「一字一行」
